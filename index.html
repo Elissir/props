@@ -1811,7 +1811,7 @@ async function bootstrap() {
     return;
   }
   mostrarCarga('');
-  goHome();
+  aplicarRuta(); // la dirección puede venir con un nivel o un prop (link compartido, recarga)
 }
 
 // Al volver a la pestaña, traer lo que hayan guardado otros.
@@ -3219,6 +3219,87 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') navModal(1);
   if (e.key === 'ArrowLeft') navModal(-1);
 });
+
+/* ===== DIRECCIONES (botón Atrás del navegador) ===== */
+// Cada pantalla tiene su dirección, así Atrás/Adelante funcionan y se puede compartir un link:
+//   #/                     niveles
+//   #/BRQ                  un nivel (vista de tarjetas)
+//   #/BRQ/table            otra vista del nivel (table, sheets, concepts, kits)
+//   #/BRQ/prop/<código>    un prop abierto
+// Las funciones de navegación de arriba no saben de esto: se envuelven acá y, después de cada una,
+// se anota la dirección de lo que quedó en pantalla.
+const VISTAS = ['grid', 'table', 'sheets', 'concepts', 'kits'];
+let aplicandoRuta = false;
+
+const modalAbierto = () => document.getElementById('modalBackdrop').classList.contains('open');
+
+function rutaActual() {
+  if (!activeLevelId) return '#/';
+  if (modalAbierto() && currentModalPropCode) return `#/${activeLevelId}/prop/${encodeURIComponent(currentModalPropCode)}`;
+  return currentSubView === 'grid' ? `#/${activeLevelId}` : `#/${activeLevelId}/${currentSubView}`;
+}
+
+function anotarRuta(reemplazar) {
+  if (aplicandoRuta || !APP_DATA) return;
+  const ruta = rutaActual();
+  if (location.hash === ruta) return;
+  // empujado: la entrada la agregamos nosotros (hay una anterior del visor a la que volver).
+  const estado = { prop: ruta.includes('/prop/'), empujado: reemplazar ? !!history.state?.empujado : true };
+  if (reemplazar) history.replaceState(estado, '', ruta);
+  else history.pushState(estado, '', ruta);
+}
+
+/** Muestra la pantalla que dice la dirección (al cargar y con Atrás/Adelante). */
+function aplicarRuta() {
+  if (!APP_DATA) return;
+  const [nivel, parte, codigo] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const lvl = APP_DATA.levels.find((l) => l.id === nivel);
+  aplicandoRuta = true;
+  try {
+    if (!lvl) {
+      if (modalAbierto()) closeModal();
+      goHome();
+    } else {
+      if (activeLevelId !== nivel) openLevel(nivel);
+      if (parte === 'prop' && lvl.props.some((p) => p.codigo === codigo)) {
+        if (!modalAbierto() || currentModalPropCode !== codigo) openModalByCode(codigo);
+      } else {
+        if (modalAbierto()) closeModal();
+        const vista = VISTAS.includes(parte) ? parte : 'grid';
+        if (currentSubView !== vista) setSubView(vista);
+      }
+    }
+  } finally {
+    aplicandoRuta = false;
+  }
+  history.replaceState({ ...history.state, prop: modalAbierto() }, '', rutaActual()); // corrige direcciones viejas o inválidas
+}
+
+window.addEventListener('popstate', aplicarRuta);
+
+// navModal (flechas entre props) reemplaza la dirección en vez de sumar una: Atrás no recorre prop por prop.
+for (const [nombre, reemplazar] of [['goHome', false], ['openLevel', false], ['setSubView', false], ['openModalByCode', false], ['navModal', true]]) {
+  const original = window[nombre];
+  window[nombre] = function (...args) {
+    const res = original.apply(this, args);
+    anotarRuta(reemplazar);
+    return res;
+  };
+}
+
+// Cerrar un prop que se abrió desde el nivel = volver atrás (así Atrás no lo vuelve a abrir).
+{
+  const original = window.closeModal;
+  window.closeModal = function (...args) {
+    const estabaAbierto = modalAbierto();
+    const res = original.apply(this, args);
+    if (!aplicandoRuta && estabaAbierto && !modalAbierto()) {
+      if (history.state?.prop && history.state.empujado) history.back();
+      else anotarRuta(false);
+    }
+    return res;
+  };
+}
 
 bootstrap();
 </script>
