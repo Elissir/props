@@ -1,40 +1,53 @@
-// Guarda la base de props en el repo privado de datos, como el roadmap: cada cambio es un commit
-// hecho con el token de quien edita.
+// Guarda la base de props en Supabase (el mismo proyecto que usa el portal para el login):
 //
-//   props/indice.json          { version, orden: [siglas de nivel] }
-//   props/niveles/<ID>.json    un nivel con sus props, concepts y kits
-//   props/img/<hash>.<ext>     imágenes; el nombre es el SHA-256 del contenido, así nunca cambian
+//   props_niveles    un nivel por fila (sin sus props)
+//   props            un prop por fila (código único), con nivel_id y orden
+//   props_concepts   concepts de cada nivel
+//   props_kits       kits de cada nivel (clave: nivel_id + id)
+//   Storage "props"  imágenes, en img/<hash>.<ext>; el nombre es el SHA-256 del contenido, así nunca cambian
 //
-// En memoria el visor trabaja igual que antes (APP_DATA con `src` listos para <img>): acá se
-// traducen las rutas del repo a URLs blob: al cargar, y al revés al guardar. Las imágenes nuevas
-// llegan como data: URLs y se suben en el mismo commit que el JSON que las usa.
+// En memoria el visor trabaja igual que siempre (APP_DATA.levels con props/concepts/kits adentro y
+// `src` listos para <img>): acá se traduce a filas al guardar, y de filas a niveles al cargar.
 //
-// Para no pisar a otro que esté editando a la vez, cada guardado relee el repo y mezcla a tres
-// bandas por elemento (nivel → prop / concept / kit → campo): lo que cambiaste vos gana sobre lo
-// que no tocaste; si los dos cambiaron el mismo campo, queda lo tuyo.
+// Al guardar se compara contra lo último que se leyó y se mandan solo las columnas que cambiaron de
+// cada fila. Así dos personas editando a la vez no se pisan salvo que toquen el mismo campo del
+// mismo prop (ahí queda el último). Las imágenes nuevas llegan como data: URLs y se suben antes que
+// las filas que las usan.
 //
-// En localhost lee los datos de ./_datos/props/ y los "commits" quedan en memoria (window.__commits):
-// sirve para probar sin token.
+// En localhost no hay login: lee ./_datos/props/ (formato viejo de archivos) y "guarda" en memoria
+// (window.__remoto tiene las filas, window.__escrituras lo que se mandó). Sirve para probar.
 const Remoto = (() => {
-  const OWNER = 'Elissir';
-  const REPO = 'BBH-Roadmap';
-  const RAMA = 'main';
-  const CARPETA = 'props';
-  const LS_TOKEN = 'bff-token'; // el mismo que el portal y el roadmap
-  const API = 'https://api.github.com';
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const BUCKET = 'props';
 
-  class Movido extends Error {} // la rama avanzó mientras armábamos el commit: hay que releer
-
-  const token = () => localStorage.getItem(LS_TOKEN);
-
-  function irAPared() {
-    location.replace(`/?volver=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
-  }
+  // Columnas de cada tabla con su valor por defecto. Lo que el visor tenga fuera de esta lista no se guarda.
+  const TABLAS = {
+    niveles: {
+      tabla: 'props_niveles', clave: ['id'],
+      cols: {
+        id: '', nombre: '', subtitulo: '', estado: '', accent: '#38bdf8', icon: '', cover_image: '',
+        fuentes: '', alcance: '', zonas: {}, sheets_meta: [], sheets_images: {},
+      },
+    },
+    props: {
+      tabla: 'props', clave: ['codigo'],
+      cols: {
+        codigo: '', nombre: '', zona: '', zona_id: '', funcion: '', modularidad: '', estado_3d: '',
+        estado_concept: '', kit: '', tags: [], sheets: [], sheet_refs: [], comentario_alan: '',
+        comentario_camilo: '', imagenes: [],
+      },
+    },
+    concepts: { tabla: 'props_concepts', clave: ['id'], cols: { id: '', titulo: '', tipo: '', notas: '', src: '' } },
+    kits: { tabla: 'props_kits', clave: ['nivel_id', 'id'], cols: { id: '', titulo: '', descripcion: '', codigos: [] } },
+  };
+  const HIJOS = ['props', 'concepts', 'kits'];
 
   // ---------------------------------------------------------------- utilidades
 
-  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Comparación que no depende del orden de las claves (la base devuelve los JSON con otro orden).
+  const estable = (x) => (Array.isArray(x) ? x.map(estable)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, estable(x[k])])) : x);
+  const igual = (a, b) => JSON.stringify(estable(a)) === JSON.stringify(estable(b));
   const clonar = (x) => JSON.parse(JSON.stringify(x));
 
   function base64ABytes(b64) {
@@ -61,6 +74,91 @@ const Remoto = (() => {
     const usadas = new Set();
     for (const n of niveles) mapearImagenes(clonar(n), (src) => { if (src.startsWith('img/')) usadas.add(src); return src; });
     return usadas;
+  }
+
+  // ---------------------------------------------------------------- niveles <-> filas
+
+  const avisados = new Set();
+  function fila(t, obj, extra) {
+    const { cols } = TABLAS[t];
+    for (const k of Object.keys(obj)) {
+      if (!(k in cols) && !(t === 'niveles' && HIJOS.includes(k)) && !avisados.has(`${t}.${k}`)) {
+        avisados.add(`${t}.${k}`);
+        console.error(`[props] "${k}" (${TABLAS[t].tabla}) no tiene columna en la base: no se guarda.`);
+      }
+    }
+    const r = {};
+    for (const [c, def] of Object.entries(cols)) r[c] = obj[c] ?? clonar(def);
+    return { ...r, ...extra };
+  }
+
+  const claveDe = (t, r) => TABLAS[t].clave.map((c) => r[c]).join('\u0000');
+  const claveObj = (t, r) => Object.fromEntries(TABLAS[t].clave.map((c) => [c, r[c]]));
+
+  /** Niveles (formato del visor, con rutas img/) → { niveles, props, concepts, kits }: Map(clave → fila). */
+  function aFilas(niveles) {
+    const res = { niveles: new Map(), props: new Map(), concepts: new Map(), kits: new Map() };
+    niveles.forEach((n, orden) => {
+      const f = fila('niveles', n, { orden });
+      res.niveles.set(claveDe('niveles', f), f);
+      for (const t of HIJOS) {
+        (n[t] || []).forEach((h, i) => {
+          const fh = fila(t, h, { nivel_id: n.id, orden: i });
+          res[t].set(claveDe(t, fh), fh);
+        });
+      }
+    });
+    return res;
+  }
+
+  /** Filas como vienen de la base ({ niveles: [], props: [], … }) → niveles del visor, en orden. */
+  function aNiveles(filas) {
+    const solo = (t, r) => Object.fromEntries(Object.keys(TABLAS[t].cols).map((c) => [c, r[c] ?? clonar(TABLAS[t].cols[c])]));
+    const porOrden = (a, b) => a.orden - b.orden;
+    const hijos = {};
+    for (const t of HIJOS) {
+      hijos[t] = new Map();
+      for (const r of [...filas[t]].sort(porOrden)) {
+        if (!hijos[t].has(r.nivel_id)) hijos[t].set(r.nivel_id, []);
+        hijos[t].get(r.nivel_id).push(solo(t, r));
+      }
+    }
+    return [...filas.niveles].sort(porOrden).map((r) => ({
+      ...solo('niveles', r),
+      kits: hijos.kits.get(r.id) || [],
+      props: hijos.props.get(r.id) || [],
+      concepts: hijos.concepts.get(r.id) || [],
+    }));
+  }
+
+  /** Forma canónica (todas las columnas, sin campos sueltos), para comparar sin falsos cambios. */
+  function canon(niveles) {
+    const f = aFilas(niveles);
+    return aNiveles(Object.fromEntries(Object.entries(f).map(([t, m]) => [t, [...m.values()]])));
+  }
+
+  /** Qué hay que mandar a la base para pasar de `antes` a `despues` (ambos de aFilas). */
+  function diferencias(antes, despues) {
+    const ops = { borrar: [], insertar: [], actualizar: [] };
+    const nivelesBorrados = new Set();
+    for (const [k, f] of antes.niveles) if (!despues.niveles.has(k)) nivelesBorrados.add(f.id);
+    for (const t of Object.keys(TABLAS)) {
+      for (const [k, f] of antes[t]) {
+        if (despues[t].has(k)) continue;
+        if (t !== 'niveles' && nivelesBorrados.has(f.nivel_id)) continue; // se van solos con el nivel
+        ops.borrar.push({ t, clave: claveObj(t, f) });
+      }
+      for (const [k, f] of despues[t]) {
+        const viejo = antes[t].get(k);
+        if (!viejo) { ops.insertar.push({ t, fila: f }); continue; }
+        const cols = Object.fromEntries(Object.keys(f).filter((c) => !igual(f[c], viejo[c])).map((c) => [c, f[c]]));
+        if (Object.keys(cols).length) ops.actualizar.push({ t, clave: claveObj(t, f), cols, fila: f });
+      }
+    }
+    // Primero los hijos al borrar; primero los niveles al crear.
+    ops.borrar.sort((a, b) => (a.t === 'niveles') - (b.t === 'niveles'));
+    ops.insertar.sort((a, b) => (b.t === 'niveles') - (a.t === 'niveles'));
+    return ops;
   }
 
   // ---------------------------------------------------------------- caché de imágenes (IndexedDB)
@@ -90,159 +188,128 @@ const Remoto = (() => {
     if (db) db.transaction('img', 'readwrite').objectStore('img').put(blob, ruta);
   }
 
-  // ---------------------------------------------------------------- backend: GitHub
+  // ---------------------------------------------------------------- backend: Supabase
 
-  async function api(ruta, { method = 'GET', body, accept } = {}) {
-    const headers = {
-      Accept: accept || 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      Authorization: `Bearer ${token()}`,
-    };
-    if (body) headers['Content-Type'] = 'application/json';
-    const res = await fetch(API + ruta, { method, headers, cache: 'no-store', body: body && JSON.stringify(body) });
-    if (res.status === 401) {
-      localStorage.removeItem(LS_TOKEN);
-      irAPared();
-      throw new Error('El token ya no es válido.');
-    }
-    if (!res.ok) {
-      let mensaje = res.statusText;
-      try { mensaje = (await res.json()).message || mensaje; } catch { /* sin cuerpo */ }
-      const err = new Error(`GitHub ${res.status}: ${mensaje}`);
-      err.status = res.status;
-      throw err;
-    }
-    return res;
+  let sb = null; // cliente, de /sesion.js
+
+  function fallo(que, error) {
+    return new Error(`${que}: ${error.message || error.error || JSON.stringify(error)}`);
   }
-  const apiJson = async (ruta, opciones) => (await api(ruta, opciones)).json();
 
-  const github = {
-    /** Todo el estado actual: { head, version, orden, niveles: Map(id → nivel) }, en UNA consulta. */
+  const supabase = {
     async leerTodo() {
-      const query = `query($o:String!,$n:String!,$rama:String!,$idx:String!,$niv:String!){
-        repository(owner:$o,name:$n){
-          ref(qualifiedName:$rama){ target { oid } }
-          indice: object(expression:$idx){ ... on Blob { text } }
-          niveles: object(expression:$niv){ ... on Tree { entries { name object { ... on Blob { text } } } } }
+      const leer = async (t) => {
+        const cols = [...Object.keys(TABLAS[t].cols), ...(t === 'niveles' ? [] : ['nivel_id']), 'orden'];
+        const filas = [];
+        for (let desde = 0; ; desde += 1000) {
+          const { data, error } = await sb.from(TABLAS[t].tabla).select(cols.join(','))
+            .order(TABLAS[t].clave[0]).order(TABLAS[t].clave.at(-1)).range(desde, desde + 999);
+          if (error) throw fallo(`Leyendo ${TABLAS[t].tabla}`, error);
+          filas.push(...data);
+          if (data.length < 1000) return filas;
         }
-      }`;
-      const res = await apiJson('/graphql', {
-        method: 'POST',
-        body: {
-          query,
-          variables: {
-            o: OWNER, n: REPO, rama: `refs/heads/${RAMA}`,
-            idx: `${RAMA}:${CARPETA}/indice.json`, niv: `${RAMA}:${CARPETA}/niveles`,
-          },
-        },
-      });
-      if (res.errors?.length) throw new Error(`GitHub: ${res.errors[0].message}`);
-      const repo = res.data?.repository;
-      if (!repo) throw new Error(`No se encontró ${OWNER}/${REPO}: ¿tu token tiene acceso?`);
-      const indice = repo.indice?.text ? JSON.parse(repo.indice.text) : { version: 4, orden: [] };
-      const niveles = new Map();
-      for (const e of repo.niveles?.entries ?? []) {
-        if (!e.name.endsWith('.json')) continue;
-        try {
-          const n = JSON.parse(e.object?.text ?? '');
-          niveles.set(n.id, n);
-        } catch (err) {
-          console.error(`props/niveles/${e.name} no es JSON válido; se ignora.`, err);
-        }
-      }
-      return { head: repo.ref.target.oid, version: indice.version ?? 4, orden: indice.orden ?? [], niveles };
+      };
+      const [niveles, props, concepts, kits] = await Promise.all(Object.keys(TABLAS).map(leer));
+      return { niveles, props, concepts, kits };
     },
 
     async leerImagen(ruta) {
-      const res = await api(`/repos/${OWNER}/${REPO}/contents/${CARPETA}/${ruta}?ref=${RAMA}`, {
-        accept: 'application/vnd.github.raw',
-      });
-      const bytes = await res.arrayBuffer();
-      return new Blob([bytes], { type: MIME[ruta.split('.').pop()] || 'application/octet-stream' });
+      const { data, error } = await sb.storage.from(BUCKET).download(ruta);
+      if (error) throw fallo(`Bajando ${ruta}`, error);
+      return data;
     },
 
-    /** Un solo commit con todos los cambios. Lanza Movido si la rama avanzó desde `head`. */
-    async commit({ head, textos, binarios, borrar, mensaje }) {
-      const git = `/repos/${OWNER}/${REPO}/git`;
-      const padre = await apiJson(`${git}/commits/${head}`);
-      const blobs = await Promise.all(binarios.map(async (b) => ({
-        path: b.path,
-        sha: (await apiJson(`${git}/blobs`, { method: 'POST', body: { content: b.base64, encoding: 'base64' } })).sha,
-      })));
-      const arbol = await apiJson(`${git}/trees`, {
-        method: 'POST',
-        body: {
-          base_tree: padre.tree.sha,
-          tree: [
-            ...textos.map((t) => ({ path: `${CARPETA}/${t.path}`, mode: '100644', type: 'blob', content: t.texto })),
-            ...blobs.map((b) => ({ path: `${CARPETA}/${b.path}`, mode: '100644', type: 'blob', sha: b.sha })),
-            ...borrar.map((p) => ({ path: `${CARPETA}/${p}`, mode: '100644', type: 'blob', sha: null })),
-          ],
-        },
-      });
-      const nuevo = await apiJson(`${git}/commits`, {
-        method: 'POST', body: { message: mensaje, tree: arbol.sha, parents: [head] },
-      });
-      try {
-        await api(`${git}/refs/heads/${RAMA}`, { method: 'PATCH', body: { sha: nuevo.sha, force: false } });
-      } catch (e) {
-        if (e.status === 422) throw new Movido();
-        throw e;
+    async subirImagen(ruta, blob) {
+      const { error } = await sb.storage.from(BUCKET).upload(ruta, blob, { contentType: blob.type, upsert: false });
+      // Ya estaba (mismo nombre = mismo contenido): listo.
+      if (error && !/exist|duplicate/i.test(`${error.message} ${error.error}`) && String(error.statusCode) !== '409') {
+        throw fallo(`Subiendo ${ruta}`, error);
       }
-      return nuevo.sha;
+    },
+
+    async escribir(ops) {
+      const conflicto = (t) => TABLAS[t].clave.join(',');
+      for (const { t, clave } of ops.borrar) {
+        const { error } = await sb.from(TABLAS[t].tabla).delete().match(clave);
+        if (error) throw fallo(`Borrando de ${TABLAS[t].tabla}`, error);
+      }
+      for (const t of Object.keys(TABLAS)) {
+        const filas = ops.insertar.filter((o) => o.t === t).map((o) => o.fila);
+        if (!filas.length) continue;
+        // upsert: si otro creó el mismo código justo ahora, queda lo nuestro.
+        const { error } = await sb.from(TABLAS[t].tabla).upsert(filas, { onConflict: conflicto(t) });
+        if (error) throw fallo(`Guardando en ${TABLAS[t].tabla}`, error);
+      }
+      for (const { t, clave, cols, fila: completa } of ops.actualizar) {
+        const { data, error } = await sb.from(TABLAS[t].tabla).update(cols).match(clave).select(TABLAS[t].clave[0]);
+        if (error) throw fallo(`Guardando en ${TABLAS[t].tabla}`, error);
+        if (!data.length) {
+          // Otro lo borró mientras lo editábamos: vuelve con lo nuestro.
+          const r = await sb.from(TABLAS[t].tabla).upsert(completa, { onConflict: conflicto(t) });
+          if (r.error) throw fallo(`Guardando en ${TABLAS[t].tabla}`, r.error);
+        }
+      }
     },
   };
 
   // ---------------------------------------------------------------- backend: local (pruebas)
 
   const local = {
-    memoria: null,
+    filas: null,
+    imagenes: new Map(),
     async leerTodo() {
-      if (!this.memoria) {
+      if (!this.filas) {
         const indice = await (await fetch('_datos/props/indice.json', { cache: 'no-store' })).json();
-        const niveles = new Map();
+        const niveles = [];
         for (const id of indice.orden) {
           const r = await fetch(`_datos/props/niveles/${id}.json`, { cache: 'no-store' });
-          if (r.ok) niveles.set(id, await r.json());
+          if (r.ok) niveles.push(await r.json());
         }
-        this.memoria = { head: 'local-0', version: indice.version, orden: indice.orden, niveles, imagenes: new Map() };
-        window.__commits = [];
-        window.__remoto = this.memoria; // para simular cambios de otro desde la consola
+        const f = aFilas(niveles);
+        this.filas = Object.fromEntries(Object.entries(f).map(([t, m]) => [t, [...m.values()]]));
+        window.__remoto = this.filas; // para simular cambios de otro desde la consola
+        window.__escrituras = [];
       }
-      const m = this.memoria;
-      return { head: m.head, version: m.version, orden: [...m.orden], niveles: new Map([...m.niveles].map(([k, v]) => [k, clonar(v)])) };
+      return clonar(this.filas);
     },
     async leerImagen(ruta) {
-      if (this.memoria?.imagenes.has(ruta)) return this.memoria.imagenes.get(ruta);
+      if (this.imagenes.has(ruta)) return this.imagenes.get(ruta);
       const r = await fetch(`_datos/props/${ruta}`);
       if (!r.ok) throw new Error(`No se encontró ${ruta}`);
       return r.blob();
     },
-    async commit({ head, textos, binarios, borrar, mensaje }) {
-      const m = this.memoria;
-      if (head !== m.head) throw new Movido();
-      for (const t of textos) {
-        const dato = JSON.parse(t.texto);
-        if (t.path === 'indice.json') { m.orden = dato.orden; m.version = dato.version; } else m.niveles.set(dato.id, dato);
+    async subirImagen(ruta, blob) {
+      this.imagenes.set(ruta, blob);
+      window.__escrituras.push({ subir: ruta });
+    },
+    async escribir(ops) {
+      const F = this.filas;
+      const coincide = (t, r, clave) => Object.entries(clave).every(([c, v]) => r[c] === v);
+      for (const { t, clave } of ops.borrar) {
+        F[t] = F[t].filter((r) => !coincide(t, r, clave));
+        if (t === 'niveles') for (const h of HIJOS) F[h] = F[h].filter((r) => r.nivel_id !== clave.id);
       }
-      for (const p of borrar) m.niveles.delete(p.replace(/^niveles\/|\.json$/g, ''));
-      for (const b of binarios) {
-        m.imagenes.set(b.path, new Blob([base64ABytes(b.base64)], { type: MIME[b.path.split('.').pop()] }));
+      const upsert = (t, f) => {
+        const i = F[t].findIndex((r) => coincide(t, r, claveObj(t, f)));
+        if (i >= 0) F[t][i] = clonar(f); else F[t].push(clonar(f));
+      };
+      for (const { t, fila: f } of ops.insertar) upsert(t, f);
+      for (const { t, clave, cols, fila: f } of ops.actualizar) {
+        const r = F[t].find((x) => coincide(t, x, clave));
+        if (r) Object.assign(r, clonar(cols)); else upsert(t, f);
       }
-      m.head = `local-${window.__commits.length + 1}`;
-      window.__commits.push({ mensaje, textos: textos.map((t) => t.path), binarios: binarios.map((b) => b.path), borrar });
-      console.info('[props] commit local:', mensaje, window.__commits.at(-1));
-      return m.head;
+      window.__escrituras.push(clonar(ops));
+      console.info('[props] guardado local:', ops);
     },
   };
 
-  const backend = LOCAL ? local : github;
+  const backend = LOCAL ? local : supabase;
 
-  // ---------------------------------------------------------------- imágenes: repo <-> memoria
+  // ---------------------------------------------------------------- imágenes: rutas <-> memoria
 
   const urlDe = new Map();      // 'img/abc.webp' -> 'blob:…'
   const rutaDe = new Map();     // 'blob:…' -> 'img/abc.webp'
-  const porSubir = new Map();   // 'img/abc.webp' -> base64 (imágenes nuevas aún no commiteadas)
+  const porSubir = new Map();   // 'img/abc.webp' -> Blob (imágenes nuevas aún no subidas)
 
   function registrar(ruta, blob) {
     const url = URL.createObjectURL(blob);
@@ -274,15 +341,15 @@ const Remoto = (() => {
     await Promise.all(Array.from({ length: 6 }, trabajador));
   }
 
-  /** Nivel del repo → nivel en memoria (rutas → URLs blob). */
+  /** Nivel guardado → nivel en memoria (rutas → URLs blob). */
   function aMemoria(nivel) {
     const n = clonar(nivel);
     mapearImagenes(n, (src) => urlDe.get(src) ?? src);
     return n;
   }
 
-  /** Nivel en memoria → nivel como va al repo (URLs blob → rutas). */
-  function aRepo(nivel) {
+  /** Nivel en memoria → nivel como se guarda (URLs blob → rutas). */
+  function aGuardado(nivel) {
     const n = clonar(nivel);
     mapearImagenes(n, (src) => rutaDe.get(src) ?? src);
     return n;
@@ -303,7 +370,7 @@ const Remoto = (() => {
         const blob = new Blob([bytes], { type: m[1] });
         registrar(ruta, blob);
         cacheGuardar(ruta, blob);
-        porSubir.set(ruta, m[2]);
+        porSubir.set(ruta, blob);
       }
       nuevas.set(dataUrl, urlDe.get(ruta));
     }
@@ -311,11 +378,7 @@ const Remoto = (() => {
   }
 
   // ---------------------------------------------------------------- mezcla a tres bandas
-
-  function mezclarValor(base, nuestro, suyo) {
-    if (igual(nuestro, base)) return suyo;
-    return nuestro; // lo cambiamos nosotros (o los dos): gana lo nuestro
-  }
+  // Solo para lo que se editó MIENTRAS se guardaba: se combina con lo que llegó de la base.
 
   function mezclarObjeto(base, nuestro, suyo, reglas = {}) {
     base ??= {}; nuestro ??= {}; suyo ??= {};
@@ -325,12 +388,12 @@ const Remoto = (() => {
     for (const k of new Set([...Object.keys(suyo), ...Object.keys(nuestro)])) {
       if (!(k in nuestro)) { if (!(k in base) || !igual(suyo[k], base[k])) res[k] = suyo[k]; continue; }
       if (!(k in suyo)) { if (!(k in base) || !igual(nuestro[k], base[k])) res[k] = nuestro[k]; continue; }
-      res[k] = reglas[k] ? reglas[k](base[k], nuestro[k], suyo[k]) : mezclarValor(base[k], nuestro[k], suyo[k]);
+      if (reglas[k]) res[k] = reglas[k](base[k], nuestro[k], suyo[k]);
+      else res[k] = igual(nuestro[k], base[k]) ? suyo[k] : nuestro[k];
     }
     return res;
   }
 
-  /** Listas de elementos con clave (props por código, niveles por sigla…). */
   function mezclarLista(base, nuestro, suyo, clave, mezclarItem) {
     base ??= []; nuestro ??= []; suyo ??= [];
     if (igual(suyo, base)) return nuestro;
@@ -342,12 +405,12 @@ const Remoto = (() => {
     for (const s of suyo) {
       const k = s[clave];
       if (N.has(k)) res.push(B.has(k) ? mezclarItem(B.get(k), N.get(k), s) : N.get(k));
-      else if (!B.has(k) || !igual(s, B.get(k))) res.push(s); // lo agregaron, o lo borramos pero ellos lo cambiaron
+      else if (!B.has(k) || !igual(s, B.get(k))) res.push(s);
     }
     for (const n of nuestro) {
       const k = n[clave];
       if (S.has(k)) continue;
-      if (!B.has(k) || !igual(n, B.get(k))) res.push(n); // lo agregamos, o lo borraron pero nosotros lo cambiamos
+      if (!B.has(k) || !igual(n, B.get(k))) res.push(n);
     }
     return res;
   }
@@ -364,13 +427,11 @@ const Remoto = (() => {
 
   // ---------------------------------------------------------------- estado de sincronización
 
-  let base = null;          // niveles (formato repo) tal como están en el repo según lo último que vimos
-  let ultimoHead = null;
-  let version = 4;
-  let mensajes = [];
+  let base = null;          // niveles (formato guardado) tal como estaban en la base según lo último que vimos
   let temporizador = null;
   let enCurso = null;
   let otraVez = false;
+  let pendiente = false;    // hubo cambios que todavía no se mandaron
   let datos = null;         // APP_DATA del visor
 
   const api_publica = {
@@ -378,14 +439,6 @@ const Remoto = (() => {
     alCambiarRemoto: null,  // () => void: llegaron cambios de otro, hay que redibujar
   };
   const avisar = (estado, detalle) => api_publica.alCambiarEstado?.(estado, detalle);
-
-  function ordenados(remoto) {
-    const vistos = new Set();
-    const lista = [];
-    for (const id of remoto.orden) if (remoto.niveles.has(id) && !vistos.has(id)) { vistos.add(id); lista.push(remoto.niveles.get(id)); }
-    for (const [id, n] of remoto.niveles) if (!vistos.has(id)) lista.push(n); // archivo sin anotar en el índice
-    return lista;
-  }
 
   /** Reemplaza los niveles en memoria (mismo array, para que el visor siga apuntando a él). */
   async function aplicar(niveles) {
@@ -397,51 +450,32 @@ const Remoto = (() => {
     if (enCurso) { otraVez = true; return; }
     enCurso = (async () => {
       avisar('guardando');
-      await adoptarImagenesNuevas(datos);
-      const nuestro = datos.levels.map(aRepo);
-      const lote = mensajes; mensajes = [];
-      const textoMensaje = lote.filter(Boolean).length
-        ? `Props: ${[...new Set(lote.filter(Boolean))].join(' · ')}`
-        : 'Props: cambios';
+      pendiente = false;
       try {
-        let mezcla;
-        for (let intento = 0; ; intento++) {
-          const remoto = await backend.leerTodo();
-          const suyo = ordenados(remoto);
-          mezcla = mezclarNiveles(base, nuestro, suyo);
-          const S = new Map(suyo.map((n) => [n.id, n]));
-          const textos = mezcla
-            .filter((n) => !igual(n, S.get(n.id)))
-            .map((n) => ({ path: `niveles/${n.id}.json`, texto: `${JSON.stringify(n, null, 2)}\n` }));
-          const borrar = suyo.filter((n) => !mezcla.some((m) => m.id === n.id)).map((n) => `niveles/${n.id}.json`);
-          const orden = mezcla.map((n) => n.id);
-          if (!igual(orden, remoto.orden)) {
-            textos.push({ path: 'indice.json', texto: `${JSON.stringify({ version: remoto.version ?? version, orden }, null, 2)}\n` });
-          }
-          const usadas = rutasUsadas(mezcla);
-          const binarios = [...porSubir].filter(([ruta]) => usadas.has(ruta)).map(([path, b64]) => ({ path, base64: b64 }));
-          if (!textos.length && !borrar.length) { ultimoHead = remoto.head; break; }
-          try {
-            ultimoHead = await backend.commit({ head: remoto.head, textos, binarios, borrar, mensaje: textoMensaje });
-            for (const b of binarios) porSubir.delete(b.path);
-            break;
-          } catch (e) {
-            if (e instanceof Movido && intento < 4) continue; // otro guardó justo: releer y volver a mezclar
-            throw e;
-          }
+        await adoptarImagenesNuevas(datos);
+        const nuestro = canon(datos.levels.map(aGuardado));
+        const ops = diferencias(aFilas(base), aFilas(nuestro));
+        const usadas = rutasUsadas(nuestro);
+        for (const [ruta, blob] of porSubir) {
+          if (!usadas.has(ruta)) continue;
+          await backend.subirImagen(ruta, blob);
+          porSubir.delete(ruta);
         }
-        // Si llegó algo de otro, traerlo a memoria sin perder lo que se editó mientras guardábamos.
-        const actual = datos.levels.map(aRepo);
-        const nuevo = igual(actual, nuestro) ? mezcla : mezclarNiveles(nuestro, actual, mezcla);
-        base = mezcla;
+        await backend.escribir(ops);
+
+        // Releer: trae lo que hayan guardado otros, sin perder lo que se editó mientras tanto.
+        const remoto = aNiveles(await backend.leerTodo());
+        const actual = canon(datos.levels.map(aGuardado));
+        const nuevo = igual(actual, nuestro) ? remoto : mezclarNiveles(nuestro, actual, remoto);
+        base = remoto;
         if (!igual(nuevo, actual)) {
           await aplicar(nuevo);
           api_publica.alCambiarRemoto?.();
         }
-        if (!igual(nuevo, mezcla)) otraVez = true; // quedan cambios hechos durante el guardado
+        if (!igual(nuevo, remoto)) otraVez = true; // quedan cambios hechos durante el guardado
         avisar(otraVez ? 'pendiente' : 'guardado');
       } catch (e) {
-        mensajes = [...lote, ...mensajes]; // se reintenta con el próximo cambio o con "Reintentar"
+        pendiente = true; // se reintenta con el próximo cambio o con "Reintentar"
         console.error(e);
         avisar('error', e.message || String(e));
       }
@@ -453,24 +487,24 @@ const Remoto = (() => {
 
   return Object.assign(api_publica, {
     local: LOCAL,
-    haySesion: () => LOCAL || !!token(),
-    irAPared,
 
-    /** Carga todo del repo y devuelve el APP_DATA del visor. alAvanzar(hechas, total) mientras bajan imágenes. */
+    /** Exige sesión (si no, manda a la pared del portal), carga todo y devuelve el APP_DATA del visor. */
     async cargar(alAvanzar) {
-      const remoto = await backend.leerTodo();
-      const niveles = ordenados(remoto);
+      if (!LOCAL) {
+        const sesion = await import('/sesion.js');
+        await sesion.exigirSesion();
+        sb = sesion.supabase;
+      }
+      const niveles = aNiveles(await backend.leerTodo());
       await traerImagenes(rutasUsadas(niveles), alAvanzar);
       base = niveles;
-      ultimoHead = remoto.head;
-      version = remoto.version;
-      datos = { version, updatedAt: Date.now(), levels: niveles.map(aMemoria) };
+      datos = { version: 5, updatedAt: Date.now(), levels: niveles.map(aMemoria) };
       return datos;
     },
 
-    /** Anota un cambio; se guarda solo al rato (agrupa los cambios seguidos en un commit). */
-    guardar(mensaje) {
-      mensajes.push(mensaje);
+    /** Anota un cambio; se guarda solo al rato (agrupa los cambios seguidos). */
+    guardar() {
+      pendiente = true;
       avisar('pendiente');
       clearTimeout(temporizador);
       temporizador = setTimeout(() => { temporizador = null; sincronizar(); }, 1200);
@@ -482,20 +516,18 @@ const Remoto = (() => {
       sincronizar();
     },
 
-    hayCambiosSinGuardar: () => !!temporizador || !!enCurso || mensajes.length > 0,
+    hayCambiosSinGuardar: () => !!temporizador || !!enCurso || pendiente,
 
     /** Trae lo que otros hayan guardado (al volver a la pestaña). No hace nada si hay cambios propios pendientes. */
     async refrescar() {
       if (!datos || this.hayCambiosSinGuardar()) return;
-      const remoto = await backend.leerTodo();
-      if (remoto.head === ultimoHead || this.hayCambiosSinGuardar()) return;
-      const suyo = ordenados(remoto);
-      const actual = datos.levels.map(aRepo);
+      const remoto = aNiveles(await backend.leerTodo());
+      if (this.hayCambiosSinGuardar()) return;
+      const actual = canon(datos.levels.map(aGuardado));
       if (!igual(actual, base)) return; // algo quedó sin guardar: lo resuelve el próximo guardado
-      ultimoHead = remoto.head;
-      base = suyo;
-      if (!igual(suyo, actual)) {
-        await aplicar(suyo);
+      base = remoto;
+      if (!igual(remoto, actual)) {
+        await aplicar(remoto);
         api_publica.alCambiarRemoto?.();
       }
     },

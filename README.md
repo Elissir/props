@@ -2,16 +2,18 @@
 
 Visor y editor de la base de props 3D por nivel: https://bff.elissirgames.com/props/
 
-Este repo es solo la página (público, sin datos). Los datos y las imágenes viven en el repo privado
-`Elissir/BBH-Roadmap`, carpeta `props/`; se entra con el token de GitHub del portal y cada cambio
-queda como un commit de quien lo hizo.
+Este repo es solo la página (público, sin datos). Los datos viven en Supabase (tablas `props_niveles`,
+`props`, `props_concepts`, `props_kits`) y las imágenes en su Storage (bucket privado `props`).
+Se entra con el login de Google del portal (`/sesion.js`); cada cambio queda en la tabla `cambios`
+con quién lo hizo.
 
 | Archivo | Qué es |
 |---------|--------|
 | `index.html` | el visor (interfaz, estilos y lógica) |
-| `remoto.js` | lectura/escritura de `props/` en el repo de datos, caché de imágenes y mezcla de cambios simultáneos |
+| `remoto.js` | lectura/escritura en Supabase (solo las columnas que cambiaron), caché de imágenes y mezcla de lo editado mientras se guardaba |
 
 ## Probar en local
 
-En `localhost` el visor no pide token: lee los datos de `_datos/props/` (copia de la carpeta `props/`
-del repo de datos, ignorada por git) y los guardados quedan en memoria (`window.__commits` en la consola).
+En `localhost` no hay login: lee los datos de `_datos/props/` (formato viejo de archivos, ignorado por
+git) y los guardados quedan en memoria (`window.__remoto` tiene las filas, `window.__escrituras` lo
+que se mandó).

@@ -1354,7 +1354,7 @@
     <div class="home-hero">
       <div>
         <h2>Niveles de Bros Before Hose</h2>
-        <p>Seleccioná un nivel para ver su desglose de props 3D, editar etiquetas o sumar imágenes de referencia. Los cambios se guardan solos para todo el equipo (cada uno queda en el historial del repo).</p>
+        <p>Seleccioná un nivel para ver su desglose de props 3D, editar etiquetas o sumar imágenes de referencia. Los cambios se guardan solos para todo el equipo (cada cambio queda registrado con quién lo hizo).</p>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn primary" onclick="openLevelFormModal()">+ Agregar Nivel</button>
@@ -1722,7 +1722,7 @@
 
 <div class="toast" id="toast"></div>
 
-<!-- Pantalla de carga: los datos vienen del repo privado (ver remoto.js). -->
+<!-- Pantalla de carga: los datos vienen de Supabase (ver remoto.js). -->
 <div id="carga"><div id="cargaTexto">Cargando datos…</div></div>
 
 <script src="remoto.js"></script>
@@ -1731,7 +1731,7 @@ const PRESET_TAGS = ['Hero', 'Secundario', 'Set Dressing', 'Polish', 'Rompible',
 let draggingThumbIdx = null;
 let commentSaveTimer = null;
 
-// Los datos viven en el repo privado (ver remoto.js); APP_DATA es la copia en memoria.
+// Los datos viven en Supabase (ver remoto.js); APP_DATA es la copia en memoria.
 let APP_DATA = null;
 
 let activeLevelId = null;
@@ -1750,8 +1750,8 @@ function showToast(msg) {
   showToast._timer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
-/* ===== GUARDADO EN EL REPO ===== */
-// Cada cambio se anota y, al rato, se guarda solo como un commit (agrupa los cambios seguidos).
+/* ===== GUARDADO ===== */
+// Cada cambio se anota y, al rato, se guarda solo (agrupa los cambios seguidos).
 async function persistChanges(toastMsg) {
   APP_DATA.updatedAt = Date.now();
   Remoto.guardar(toastMsg);
@@ -1798,7 +1798,6 @@ function mostrarCarga(texto, esError = false) {
 
 /* ===== INIT ===== */
 async function bootstrap() {
-  if (!Remoto.haySesion()) { Remoto.irAPared(); return; }
   Remoto.alCambiarEstado = mostrarEstadoGuardado;
   Remoto.alCambiarRemoto = refrescarVista;
   try {
