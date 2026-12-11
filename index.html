@@ -1,0 +1,3227 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BBH — Base de Props 3D</title>
+<style>
+  :root {
+    --bg: #0b1017;
+    --surface: #141c27;
+    --surface-2: #1b2534;
+    --surface-hover: #223044;
+    --border: #2a394f;
+    --text: #e8eff8;
+    --text-muted: #93a4bd;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --hero: #fbbf24;
+    --sec: #38bdf8;
+    --set: #c4b5fd;
+    --esencial: #34d399;
+    --polish: #cbd5e1;
+    --custom-tag: #2dd4bf;
+    --warn: #f59e0b;
+    --danger: #fb7185;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: rgba(20, 28, 39, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand h1 {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+  }
+  .brand h1 span.badge {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .breadcrumb strong { color: var(--text); }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  button.btn, a.btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button.btn:hover, a.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  button.btn.primary {
+    background: var(--accent);
+    color: #06101a;
+    border-color: var(--accent);
+  }
+  button.btn.primary:hover {
+    filter: brightness(1.08);
+    color: #06101a;
+  }
+  button.btn.save-dirty {
+    background: #f59e0b;
+    color: #1a1002;
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+  }
+  button.btn.save-dirty:hover {
+    filter: brightness(1.06);
+    color: #1a1002;
+  }
+  button.btn.danger {
+    color: var(--danger);
+    border-color: rgba(251, 113, 133, 0.35);
+  }
+  button.btn.danger:hover {
+    background: rgba(251, 113, 133, 0.14);
+    border-color: var(--danger);
+  }
+  button.btn.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  button.btn.sm {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
+  .dirty-pill {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .dirty-pill.ok { color: #34d399; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); }
+  .dirty-pill.error { color: #f87171; background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); cursor: pointer; }
+  a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+  #carga {
+    position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 12, 20, 0.92); color: #cbd5e1; font-weight: 600;
+  }
+  #carga.hidden { display: none; }
+  #carga.error { color: #f87171; }
+
+  .container {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  /* HOME VIEW */
+  .home-hero {
+    margin: 28px 0 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+  }
+  .home-hero h2 {
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .home-hero p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-top: 4px;
+    max-width: 680px;
+  }
+  .global-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 720px) {
+    .global-kpis { grid-template-columns: 1fr 1fr; }
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi-card span {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+  .kpi-card strong {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .levels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 20px;
+    margin-bottom: 60px;
+  }
+  .level-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    position: relative;
+  }
+  .level-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+  }
+  .level-banner {
+    height: 168px;
+    background: var(--surface-2);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .level-mosaic {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 2px;
+    background: #d8e2ee;
+  }
+  .level-mosaic img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #eef3f8;
+    padding: 4px;
+  }
+  .level-empty-banner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: radial-gradient(circle at top right, rgba(56,189,248,0.14), transparent 60%), var(--surface-2);
+  }
+  .level-empty-banner .big-icon { font-size: 2.8rem; }
+  .level-id-pill {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(11, 16, 23, 0.88);
+    color: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .level-edit-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(11, 16, 23, 0.85);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 3;
+  }
+  .level-edit-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .level-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .level-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .level-title-row h3 {
+    font-size: 1.2rem;
+    font-weight: 800;
+  }
+  .level-sub {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+  .level-stats-row {
+    display: flex;
+    gap: 14px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .level-stats-row strong { color: var(--text); }
+  .level-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* LEVEL VIEW */
+  .scope-bar {
+    margin-top: 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .scope-bar strong { color: var(--text); }
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.79rem;
+  }
+  .progress-track {
+    width: 120px;
+    height: 8px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  .controls {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 2.2fr 1.3fr 1.1fr 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 1040px) {
+    .controls { grid-template-columns: 1fr 1fr 1fr; }
+  }
+  @media (max-width: 640px) {
+    .controls { grid-template-columns: 1fr; }
+  }
+  .controls input, .controls select {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.83rem;
+    outline: none;
+    width: 100%;
+  }
+  .controls input:focus, .controls select:focus {
+    border-color: var(--accent);
+  }
+
+  .stats-bar {
+    margin: 14px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .view-toggle {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  main { margin-bottom: 64px; }
+
+  .zone-section { margin-bottom: 28px; }
+  .zone-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+  }
+  .zone-header h2 { font-size: 1rem; font-weight: 800; color: var(--text); }
+  .zone-header p { font-size: 0.8rem; color: var(--text-muted); flex-basis: 100%; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  }
+  .card-img-wrap {
+    background: #eef2f6;
+    aspect-ratio: 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-img-wrap.no-img {
+    background: linear-gradient(135deg, #141e2b 0%, #1b283a 100%);
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    text-align: center;
+  }
+  .card-img-wrap.dual {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    background: #d8e1eb;
+  }
+  .card-img-wrap.dual img {
+    background: #eef2f6;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 6px;
+  }
+  .card-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 8px;
+  }
+  .no-img-cta {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px dashed rgba(56, 189, 248, 0.45);
+    padding: 7px 12px;
+    border-radius: 8px;
+  }
+  .code-pill {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(11, 16, 23, 0.88);
+    color: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 6px;
+    z-index: 2;
+  }
+  .sheet-pill {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(56, 189, 248, 0.92);
+    color: #06111c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 6px;
+    z-index: 2;
+  }
+  .status-dot-pill {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(11, 16, 23, 0.86);
+    color: #e2e8f0;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.12);
+    z-index: 2;
+  }
+  .card-body {
+    padding: 13px 15px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .card-title { font-size: 0.95rem; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .card-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  .tag {
+    font-size: 0.69rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .tag-hero { background: rgba(245, 158, 11, 0.15); color: var(--hero); border-color: rgba(245, 158, 11, 0.38); }
+  .tag-sec { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.38); }
+  .tag-set { background: rgba(167, 139, 250, 0.15); color: var(--set); border-color: rgba(167, 139, 250, 0.38); }
+  .tag-esencial { background: rgba(16, 185, 129, 0.15); color: var(--esencial); border-color: rgba(16, 185, 129, 0.38); }
+  .tag-polish { background: rgba(100, 116, 139, 0.22); color: var(--polish); border-color: rgba(100, 116, 139, 0.45); }
+  .tag-custom { background: rgba(45, 212, 191, 0.14); color: #5eead4; border-color: rgba(45, 212, 191, 0.38); }
+  .tag-kit { background: rgba(99, 102, 241, 0.16); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.38); }
+
+  /* Editable tag pill in modal */
+  .tag.editable {
+    padding: 2px 6px 2px 8px;
+    font-size: 0.71rem;
+    cursor: pointer;
+  }
+  .card .tags {
+    gap: 4px;
+    padding-top: 5px;
+    opacity: 0.88;
+  }
+  .card .tag {
+    font-size: 0.64rem;
+    padding: 1px 6px;
+  }
+  .tag.editable .tag-text:hover { text-decoration: underline; }
+  .tag.editable .tag-del {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.72;
+    padding: 0 2px;
+  }
+  .tag.editable .tag-del:hover { opacity: 1; transform: scale(1.15); }
+
+  /* Table View */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td {
+    padding: 11px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  tr.prop-row { cursor: pointer; transition: background 0.12s; }
+  tr.prop-row:hover { background: var(--surface-hover); }
+  .thumb-mini {
+    width: 60px;
+    height: 45px;
+    object-fit: contain;
+    background: #eef2f6;
+    border-radius: 6px;
+    padding: 2px;
+    display: block;
+  }
+  .thumb-empty {
+    width: 60px;
+    height: 45px;
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.64rem;
+    color: var(--accent);
+    text-align: center;
+    line-height: 1.1;
+    padding: 2px;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  /* Sheets & Kits */
+  .sheets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+    gap: 20px;
+  }
+  @media (max-width: 600px) { .sheets-grid { grid-template-columns: 1fr; } }
+  .sheet-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .sheet-card img { width: 100%; display: block; cursor: zoom-in; }
+  .sheet-card-footer {
+    padding: 13px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .kits-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 520px) { .kits-grid { grid-template-columns: 1fr; } }
+  .kit-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .kit-card h3 { font-size: 1rem; color: var(--accent); }
+  .kit-card p { font-size: 0.85rem; color: var(--text-muted); }
+  .kit-props { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .kit-chip {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .kit-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .kit-chip img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    background: #eef2f6;
+    border-radius: 4px;
+  }
+  .scope-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 760px) { .scope-card { grid-template-columns: 1fr; } }
+  .scope-card h3 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    color: var(--accent);
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .scope-card p { font-size: 0.84rem; color: var(--text-muted); }
+
+  /* Modal Prop */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 13, 0.84);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-width: 1120px;
+    width: 100%;
+    max-height: 93vh;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+  .modal.narrow {
+    max-width: 540px;
+    grid-template-columns: 1fr;
+    padding: 24px;
+    gap: 14px;
+  }
+  @media (max-width: 840px) { .modal { grid-template-columns: 1fr; } }
+  .modal-visual {
+    background: #eef2f6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px;
+    position: relative;
+    min-height: 390px;
+    gap: 12px;
+    border-right: 1px solid var(--border);
+    transition: background 0.15s, outline 0.15s;
+  }
+  .modal-visual.dark-placeholder {
+    background: linear-gradient(135deg, #131c28 0%, #1c2a3e 100%);
+    color: var(--text);
+    text-align: center;
+  }
+  .modal-visual.drag-over {
+    outline: 3px dashed var(--accent);
+    outline-offset: -8px;
+    background: rgba(56, 189, 248, 0.16) !important;
+  }
+  .modal-img-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    gap: 10px;
+  }
+  .modal-visual img.main-img {
+    max-width: 100%;
+    max-height: 410px;
+    object-fit: contain;
+    border-radius: 6px;
+  }
+  .modal-thumbs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .modal-thumb-btn {
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    padding: 3px 7px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .modal-thumb-btn.active {
+    border-color: #0284c7;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+  }
+  .modal-thumb-btn img { width: 34px; height: 26px; object-fit: contain; }
+  .img-toolbar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+  }
+  .drop-hint {
+    font-size: 0.72rem;
+    color: #64748b;
+    width: 100%;
+    text-align: center;
+  }
+  .dark-placeholder .drop-hint { color: var(--text-muted); }
+
+  .modal-info {
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .modal-close {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .tag-editor-box {
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .tag-inline-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tag-inline-label {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-right: 2px;
+    flex-shrink: 0;
+  }
+  .tag-toggle-btn {
+    background: var(--surface-2);
+    color: var(--text-muted);
+    border: 1px dashed var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    margin-left: auto;
+  }
+  .tag-toggle-btn:hover,
+  .tag-toggle-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .tag-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--border);
+  }
+  .tag-add-row {
+    display: flex;
+    gap: 6px;
+  }
+  .tag-add-row input {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 0.77rem;
+    outline: none;
+  }
+  .tag-add-row input:focus { border-color: var(--accent); }
+  .tag-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .suggest-chip {
+    background: var(--surface-2);
+    color: var(--text-muted);
+    border: 1px dashed var(--border);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 0.67rem;
+    cursor: pointer;
+  }
+  .suggest-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .info-box {
+    background: rgba(56, 189, 248, 0.06);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    line-height: 1.42;
+  }
+  .info-box.mod-box {
+    background: rgba(16, 185, 129, 0.06);
+    border-color: rgba(16, 185, 129, 0.25);
+  }
+  .info-box h4 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .info-box.mod-box h4 { color: var(--esencial); }
+  .status-select-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 6px 11px;
+    border-radius: 9px;
+  }
+  .status-select-row label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+  .status-select-row select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 0.81rem;
+    font-weight: 600;
+  }
+  .modal-nav {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Form controls in modals */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.03em;
+  }
+  .field input, .field textarea, .field select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 0.85rem;
+    font-family: inherit;
+    outline: none;
+    width: 100%;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    border-color: var(--accent);
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Lightbox & Toast */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 7, 12, 0.92);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 200;
+    gap: 12px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: 95vw;
+    max-height: 85vh;
+    object-fit: contain;
+    border-radius: 8px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    background: #10b981;
+    color: #041710;
+    font-weight: 700;
+    font-size: 0.84rem;
+    padding: 10px 16px;
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 300;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .empty-level-box {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .hidden { display: none !important; }
+
+  .concepts-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+  }
+  .concepts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 18px;
+  }
+  .concept-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+  .concept-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+  }
+  .concept-img-wrap {
+    background: #101722;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-in;
+    position: relative;
+  }
+  .concept-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .concept-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+  .concept-title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .concept-notes {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    white-space: pre-line;
+  }
+  .concept-actions {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .cover-picker-box {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cover-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .cover-preview-thumb {
+    width: 96px;
+    height: 64px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    font-size: 1.5rem;
+  }
+  .cover-preview-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+
+  /* Reordenamiento de slots de imagen (drag & drop + botones) */
+  .modal-thumb-btn[draggable="true"] {
+    cursor: grab;
+    transition: transform 0.12s ease, border-color 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+  }
+  .modal-thumb-btn[draggable="true"]:active { cursor: grabbing; }
+  .modal-thumb-btn.dragging { opacity: 0.4; transform: scale(0.95); }
+  .modal-thumb-btn.thumb-drag-over {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.38) !important;
+    transform: translateY(-2px);
+  }
+  button.btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* Cajas de comentarios Alan / Camilo en Ficha (Modal) — Protagónicas y a todo el ancho */
+  .comments-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .comment-box {
+    background: rgba(0, 0, 0, 0.26);
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+  }
+  .comment-box.alan {
+    border-color: rgba(56, 189, 248, 0.32);
+    border-left-color: var(--accent);
+    background: rgba(56, 189, 248, 0.07);
+  }
+  .comment-box.camilo {
+    border-color: rgba(251, 191, 36, 0.32);
+    border-left-color: var(--hero);
+    background: rgba(251, 191, 36, 0.07);
+  }
+  .comment-box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .comment-box label {
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .comment-box.alan label { color: var(--accent); }
+  .comment-box.camilo label { color: var(--hero); }
+  .comment-saved-hint {
+    font-size: 0.68rem;
+    color: var(--esencial);
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .comment-saved-hint.visible { opacity: 1; }
+  .comment-box textarea {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 0.86rem;
+    font-family: inherit;
+    line-height: 1.48;
+    resize: vertical;
+    min-height: 112px;
+    flex: 1;
+    outline: none;
+    width: 100%;
+  }
+  .comment-box.alan textarea:focus { border-color: var(--accent); }
+  .comment-box.camilo textarea:focus { border-color: var(--hero); }
+
+  /* Comentarios en las Cards de la Grilla */
+  .card-comments {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .card-comment-item {
+    font-size: 0.79rem;
+    line-height: 1.42;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border-left: 3px solid var(--border);
+    background: rgba(0, 0, 0, 0.26);
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-comment-item.alan {
+    border-left-color: var(--accent);
+    background: rgba(56, 189, 248, 0.1);
+  }
+  .card-comment-item.camilo {
+    border-left-color: var(--hero);
+    background: rgba(251, 191, 36, 0.1);
+  }
+  .card-comment-author {
+    font-weight: 800;
+    font-size: 0.71rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-right: 5px;
+  }
+  .card-comment-item.alan .card-comment-author { color: var(--accent); }
+  .card-comment-item.camilo .card-comment-author { color: var(--hero); }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1 onclick="goHome()">BROS BEFORE HOSE <span class="badge">PROPS 3D</span></h1>
+    <div class="breadcrumb" id="headerBreadcrumb">
+      <span>/</span>
+      <strong id="bcLevelName">Brocuarium</strong>
+    </div>
+  </div>
+  <div class="header-actions">
+    <span class="dirty-pill hidden" id="dirtyBadge"></span>
+    <a class="btn" href="../" title="Volver al portal">Portal</a>
+    <button class="btn" id="btnBackHome" onclick="goHome()">← Niveles</button>
+    <button class="btn" onclick="exportCSV()">CSV (Notion)</button>
+    <button class="btn" onclick="exportJSON()">JSON</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- HOME VIEW: LISTADO DE NIVELES -->
+  <section id="homeView" class="hidden">
+    <div class="home-hero">
+      <div>
+        <h2>Niveles de Bros Before Hose</h2>
+        <p>Seleccioná un nivel para ver su desglose de props 3D, editar etiquetas o sumar imágenes de referencia. Los cambios se guardan solos para todo el equipo (cada uno queda en el historial del repo).</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn primary" onclick="openLevelFormModal()">+ Agregar Nivel</button>
+      </div>
+    </div>
+    <div class="global-kpis" id="globalKpis"></div>
+    <div class="levels-grid" id="levelsGrid"></div>
+  </section>
+
+  <!-- LEVEL DETAIL VIEW -->
+  <section id="levelView" class="">
+    <div class="scope-bar">
+      <div style="max-width:780px;"><strong id="lvlTitleInline">Brocuarium</strong> · <span id="fuentesText">GDD (sección Brocuarium) · Concepts actuales · Relevamiento de Props - Brocuarium (BBH) · Referentes: Oceanário de Lisboa, acuarios de China y Sea World (molduras en fiberglass).</span></div>
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div class="progress-wrap">
+          <span id="progressLabel">Avance 3D: 0/44 en Unity</span>
+          <div class="progress-track"><div class="progress-fill" id="progressFill" style="width: 0%;"></div></div>
+        </div>
+        <button class="btn primary sm" onclick="openNewPropModal()">+ Nuevo Prop</button>
+      </div>
+    </div>
+
+    <section class="controls">
+      <input type="text" id="searchInput" placeholder="Buscar código, nombre, etiqueta, función o modularidad..." oninput="renderLevel()">
+      <select id="zonaFilter" onchange="renderLevel()"><option value="">Todas las zonas</option><option value="Zona 1: Plaza Central, Fuente y Tobogán">Zona 1: Plaza Central, Fuente y Tobogán</option><option value="Zona 2: Peceras Rompibles, Túneles y Sistema de Rescate">Zona 2: Peceras Rompibles, Túneles y Sistema de Rescate</option><option value="Zona 3: Entrada, Hall y Zona Segura">Zona 3: Entrada, Hall y Zona Segura</option><option value="Zona 4: Segundo Piso y Pasarela Elevada">Zona 4: Segundo Piso y Pasarela Elevada</option><option value="Zona 5: Mantenimiento, Servicio Técnico y Perímetro">Zona 5: Mantenimiento, Servicio Técnico y Perímetro</option></select>
+      <select id="tagFilter" onchange="renderLevel()"><option value="">Todas las etiquetas</option><option value="Secundario">Secundario (20)</option><option value="Hero">Hero (12)</option><option value="Set Dressing">Set Dressing (12)</option><option value="Polish">Polish (8)</option><option value="IMAGEN FALOPA">IMAGEN FALOPA (1)</option><option value="Polish (opcional)">Polish (opcional) (1)</option><option value="Transversal">Transversal (1)</option></select>
+      <select id="visualFilter" onchange="renderLevel()">
+        <option value="">Imágenes (todas)</option>
+        <option value="con_img">Con imagen</option>
+        <option value="sin_img">Sin imagen</option>
+      </select>
+      <select id="estado3dFilter" onchange="renderLevel()">
+        <option value="">Estado 3D (todos)</option>
+        <option value="Pendiente">Pendiente</option>
+        <option value="Blockout">Blockout</option>
+        <option value="Modelado">Modelado</option>
+        <option value="Texturizado">Texturizado</option>
+        <option value="En Unity">En Unity</option>
+      </select>
+    </section>
+
+    <div class="stats-bar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span id="counterText">Mostrando 44 de 44 props (44 con imagen)</span>
+        <button class="btn sm" onclick="resetFilters()">Limpiar filtros</button>
+      </div>
+      <div class="view-toggle">
+        <button class="btn active" id="btnGrid" onclick="setSubView('grid')">Grilla por Zonas</button>
+        <button class="btn" id="btnTable" onclick="setSubView('table')">Tabla Técnica</button>
+        <button class="btn" id="btnSheets" onclick="setSubView('sheets')">Prop Sheets (8)</button>
+        <button class="btn" id="btnConcepts" onclick="setSubView('concepts')">Concept General</button>
+        <button class="btn" id="btnKits" onclick="setSubView('kits')">Kits y Alcance</button>
+      </div>
+    </div>
+
+    <main>
+      <div id="gridView" class=""></div>
+      <div id="tableView" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Imagen</th>
+              <th>Código / Ref</th>
+              <th>Prop y Zona</th>
+              <th>Etiquetas</th>
+              <th>Función y Cámara (45°)</th>
+              <th>Modularidad / Variantes</th>
+              <th>Estado 3D</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div id="sheetsView" class="sheets-grid hidden"></div>
+      <div id="conceptsView" class="hidden"></div>
+      <div id="kitsView" class="hidden"></div>
+    </main>
+  </section>
+</div>
+
+<!-- Hidden File Input for Image Upload -->
+<input type="file" id="hiddenImageInput" accept="image/*" multiple="" class="hidden" onchange="handleImageFileSelect(event)">
+
+<!-- MODAL FICHA DE PROP (CON EDITOR DE ETIQUETAS E IMÁGENES) -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-visual" id="modalVisual" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropImage(event)"></div>
+    <div class="modal-info">
+      <div class="modal-top">
+        <div style="flex:1;">
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span class="mono" id="mCode">BBH-BRQ-Z02-03</span>
+            <span id="mKitBadge"></span>
+          </div>
+          <h2 id="mTitle" style="font-size:1.22rem; margin-top:4px; line-height:1.25;">Túneles acrílicos transitables (curvo y recto)</h2>
+          <div id="mZone" style="font-size:0.79rem; color:var(--accent); margin-top:2px;">Zona 2: Peceras Rompibles, Túneles y Sistema de Rescate</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn sm" id="btnTogglePropEdit" onclick="togglePropEditMode()" title="Editar textos del prop">✎ Editar</button>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+      </div>
+
+      <!-- Modo Lectura de textos (Descripción del Prop) -->
+      <div id="propReadFields" style="display:flex; flex-direction:column; gap:7px;" class="">
+        <div class="info-box">
+          <h4>Función y Cámara (Top-Down 45°)</h4>
+          <div id="mFuncion">Colisión / Tránsito interno · Piso/Centro (alas izq. y der.)</div>
+        </div>
+        <div class="info-box mod-box">
+          <h4>Modularidad / Variantes para 3D</h4>
+          <div id="mModularidad">Kit modular de arco estructural + bóveda acrílica + zócalo con luces ojo de buey (Op. 1 fiberglass ondulado tipo Sea World)</div>
+        </div>
+      </div>
+
+      <!-- Modo Edición de textos -->
+      <div id="propEditFields" class="hidden" style="display:flex; flex-direction:column; gap:9px; background:rgba(0,0,0,0.2); padding:11px; border-radius:10px; border:1px solid var(--border);">
+        <div class="field">
+          <label>Nombre del Prop</label>
+          <input type="text" id="eNombre">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Zona</label>
+            <input type="text" id="eZona">
+          </div>
+          <div class="field">
+            <label>Kit Modular (opcional)</label>
+            <input type="text" id="eKit" placeholder="Ej. Kit 1: Peceras Rompibles">
+          </div>
+        </div>
+        <div class="field">
+          <label>Función y Cámara (45°)</label>
+          <textarea id="eFuncion" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label>Modularidad / Variantes</label>
+          <textarea id="eModularidad" rows="2"></textarea>
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <button class="btn danger sm" onclick="deleteCurrentProp()">🗑️ Eliminar prop</button>
+          <div style="display:flex; gap:6px;">
+            <button class="btn sm" onclick="togglePropEditMode(false)">Cancelar</button>
+            <button class="btn primary sm" onclick="savePropTextEdits()">Guardar cambios</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMENTARIOS ALAN Y CAMILO (PROTAGÓNICOS, JUSTO DETRÁS DE LA DESCRIPCIÓN) -->
+      <div class="comments-section">
+        <div class="comment-box alan">
+          <div class="comment-box-header">
+            <label for="mCommentAlan">💬 Comentarios Alan</label>
+            <span class="comment-saved-hint" id="mCommentAlanSaved">Guardado ✓</span>
+          </div>
+          <textarea id="mCommentAlan" placeholder="Notas de dirección de arte, feedback, referencias..." oninput="scheduleSaveComments('alan')" onblur="savePropComments('alan')"></textarea>
+        </div>
+        <div class="comment-box camilo">
+          <div class="comment-box-header">
+            <label for="mCommentCamilo">💬 Comentarios Camilo</label>
+            <span class="comment-saved-hint" id="mCommentCamiloSaved">Guardado ✓</span>
+          </div>
+          <textarea id="mCommentCamilo" placeholder="Notas de modelado 3D, dudas, avances..." oninput="scheduleSaveComments('camilo')" onblur="savePropComments('camilo')"></textarea>
+        </div>
+      </div>
+
+      <!-- EDITOR DE ETIQUETAS COMPACTO (DESPLEGABLE AL TOCAR + TAG) -->
+      <div class="tag-editor-box">
+        <div class="tag-inline-bar">
+          <span class="tag-inline-label" title="Clic en una etiqueta para renombrar · × para quitar">Tags:</span>
+          <div class="tags" id="mTagsEditable" style="padding-top:0; margin-top:0; gap:4px;"></div>
+          <button type="button" class="tag-toggle-btn" id="btnToggleTagDrawer" onclick="toggleTagDrawer()" title="Agregar o elegir etiquetas">+ Tag</button>
+        </div>
+        <div class="tag-drawer hidden" id="tagDrawer">
+          <div class="tag-add-row">
+            <input type="text" id="newTagInput" placeholder="Nueva etiqueta (ej. Rompible, Fiberglass)..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addTagFromInput();}">
+            <button class="btn sm primary" onclick="addTagFromInput()">+ Agregar</button>
+          </div>
+          <div class="tag-suggestions" id="tagSuggestions"></div>
+        </div>
+      </div>
+
+      <div class="status-select-row">
+        <label for="mStatus3D">Estado Producción 3D</label>
+        <select id="mStatus3D" onchange="updateStatus3D()">
+          <option value="Pendiente">⚪ Pendiente</option>
+          <option value="Blockout">🔵 Blockout</option>
+          <option value="Modelado">🟡 Modelado</option>
+          <option value="Texturizado">🟣 Texturizado</option>
+          <option value="En Unity">🟢 En Unity</option>
+        </select>
+      </div>
+
+      <div class="modal-nav">
+        <button class="btn" onclick="navModal(-1)">← Anterior</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn hidden" id="btnViewFullSheet" onclick="openCurrentPropSheet()">Ver Sheet</button>
+          <button class="btn primary" id="btnCopyCode" onclick="copyCode()">Copiar Código</button>
+        </div>
+        <button class="btn" onclick="navModal(1)">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AGREGAR / EDITAR NIVEL -->
+<div class="modal-backdrop" id="levelFormBackdrop" onclick="closeLevelForm(event)">
+  <div class="modal narrow" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 id="levelFormHeading" style="font-size:1.15rem;">Editar Nivel: Brocuarium</h2>
+      <button class="modal-close" onclick="closeLevelForm()">✕</button>
+    </div>
+    <input type="hidden" id="lfEditId" value="BRQ">
+    <div class="field-row">
+      <div class="field">
+        <label>Nombre del Nivel</label>
+        <input type="text" id="lfNombre" placeholder="Ej. Black Friday">
+      </div>
+      <div class="field">
+        <label>Sigla (3 letras)</label>
+        <input type="text" id="lfId" maxlength="5" placeholder="Ej. BKF" style="text-transform:uppercase;" disabled="">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Ícono / emoji (opcional)</label>
+        <input type="text" id="lfIcon" placeholder="Opcional (dejá vacío para sin emoji)">
+      </div>
+      <div class="field">
+        <label>Estado</label>
+        <select id="lfEstado">
+          <option value="Pendiente de relevamiento">Pendiente de relevamiento</option>
+          <option value="En relevamiento">En relevamiento</option>
+          <option value="Relevado + Prop Sheets">Relevado + Prop Sheets</option>
+          <option value="En producción 3D">En producción 3D</option>
+          <option value="Completo">Completo</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Descripción / Temática</label>
+      <input type="text" id="lfSubtitulo" placeholder="Ej. Hipermercado en caos de ofertas">
+    </div>
+    <div class="field">
+      <label>Fuentes y Referentes</label>
+      <textarea id="lfFuentes" rows="2" placeholder="GDD, referentes reales..."></textarea>
+    </div>
+        <div class="cover-picker-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <label style="font-size:0.74rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.03em;">Portada / Thumbnail en el Home</label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn sm" onclick="triggerLevelCoverUpload()">+ Subir portada</button>
+          <button type="button" class="btn sm" id="btnClearLevelCover" onclick="clearLevelCover()">Auto / Ícono</button>
+        </div>
+      </div>
+      <div class="cover-preview-row">
+        <div class="cover-preview-thumb" id="lfCoverPreview"></div>
+        <div style="font-size:0.76rem; color:var(--text-muted);" id="lfCoverHint">Portada personalizada activa para este nivel.</div>
+      </div>
+    </div>
+    <input type="file" id="hiddenLevelCoverInput" accept="image/*" class="hidden" onchange="handleLevelCoverFile(event)">
+    <input type="file" id="hiddenConceptImageInput" accept="image/*" class="hidden" onchange="handleConceptImageFile(event)">
+
+    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px;">
+      <button class="btn danger" id="lfDeleteBtn" onclick="deleteLevel()">Eliminar nivel</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn" onclick="closeLevelForm()">Cancelar</button>
+        <button class="btn primary" onclick="saveLevelForm()">Guardar Nivel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO PROP -->
+<div class="modal-backdrop" id="newPropBackdrop" onclick="closeNewPropModal(event)">
+  <div class="modal narrow" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="font-size:1.15rem;">Nuevo Prop 3D</h2>
+      <button class="modal-close" onclick="closeNewPropModal()">✕</button>
+    </div>
+    <div class="field">
+      <label>Nombre del Prop</label>
+      <input type="text" id="npNombre" placeholder="Ej. Góndola de Electrónica">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Zona del Nivel</label>
+        <input type="text" id="npZona" list="zonasDatalist" placeholder="Ej. Zona 1: Entrada y Cajas">
+        <datalist id="zonasDatalist"></datalist>
+      </div>
+      <div class="field">
+        <label>Etiquetas (separadas por coma)</label>
+        <input type="text" id="npTags" value="Secundario" placeholder="Hero, Secundario, Rompible">
+      </div>
+    </div>
+    <div class="field">
+      <label>Función y Cámara (45°)</label>
+      <input type="text" id="npFuncion" placeholder="Ej. Colisión / Obstáculo · Piso/Centro">
+    </div>
+    <div class="field">
+      <label>Modularidad / Variantes</label>
+      <textarea id="npModularidad" rows="2" placeholder="Ej. 2 módulos base + variantes de color"></textarea>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button class="btn" onclick="closeNewPropModal()">Cancelar</button>
+      <button class="btn primary" onclick="createNewProp()">Crear y abrir ficha</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX PROP SHEET COMPLETA -->
+<div class="lightbox" id="sheetLightbox" onclick="closeLightbox()">
+  <div style="display:flex; justify-content:space-between; width:95vw; max-width:1400px; align-items:center;">
+    <strong id="lightboxTitle" style="color:#fff; font-size:0.95rem;">Brocuarium · Pisos</strong>
+    <button class="btn" onclick="closeLightbox()">Cerrar ✕</button>
+  </div>
+  <img id="lightboxImg" src="" alt="" onclick="event.stopPropagation()">
+</div>
+
+
+<!-- MODAL CONCEPTO GENERAL DEL NIVEL -->
+<div class="modal-backdrop" id="conceptModalBackdrop" onclick="closeConceptModal(event)">
+  <div class="modal narrow" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 id="conceptModalTitle" style="font-size:1.15rem;">Editar Concept General</h2>
+      <button class="modal-close" onclick="closeConceptModal()">✕</button>
+    </div>
+    <input type="hidden" id="cmEditId" value="CON-1796939354173">
+    <input type="hidden" id="cmImgData" value="">
+    <div class="field">
+      <label>Imagen (vista aérea, layout, iluminación, moodboard...)</label>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn sm" onclick="document.getElementById('hiddenConceptImageInput').click()">📁 Seleccionar imagen</button>
+        <span id="cmImgStatus" style="font-size:0.76rem; color:var(--text-muted);">Imagen cargada</span>
+      </div>
+      <div id="cmImgPreviewBox" class="" style="margin-top:8px; border-radius:10px; overflow:hidden; border:1px solid var(--border); max-height:200px; background:#0e1520;">
+        <img id="cmImgPreview" src="" alt="" style="width:100%; max-height:200px; object-fit:contain; display:block;">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Título / Vista</label>
+        <input type="text" id="cmTitulo" placeholder="Ej. Vista Aérea General · Blockout">
+      </div>
+      <div class="field">
+        <label>Tipo de Referencia</label>
+        <select id="cmTipo">
+          <option value="Vista Aérea / Layout">Vista Aérea / Layout</option>
+          <option value="Concept Art">Concept Art</option>
+          <option value="Iluminación / Atmósfera">Iluminación / Atmósfera</option>
+          <option value="Referente Real">Referente Real</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Notas de Dirección de Arte / Circulación</label>
+      <textarea id="cmNotas" rows="3" placeholder="Flujos de jugadores, puntos focales, alturas, notas para 3D/Tech Art..."></textarea>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button class="btn" onclick="closeConceptModal()">Cancelar</button>
+      <button class="btn primary" onclick="saveConceptItem()">Guardar Concept</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Pantalla de carga: los datos vienen del repo privado (ver remoto.js). -->
+<div id="carga"><div id="cargaTexto">Cargando datos…</div></div>
+
+<script src="remoto.js"></script>
+<script>
+const PRESET_TAGS = ['Hero', 'Secundario', 'Set Dressing', 'Polish', 'Rompible', 'Interactuable', 'Transversal', 'Fiberglass', 'Modular'];
+let draggingThumbIdx = null;
+let commentSaveTimer = null;
+
+// Los datos viven en el repo privado (ver remoto.js); APP_DATA es la copia en memoria.
+let APP_DATA = null;
+
+let activeLevelId = null;
+let currentSubView = 'grid';
+let filteredProps = [];
+let currentModalPropCode = null;
+let currentModalImgIdx = 0;
+let isPropEditMode = false;
+let isTagDrawerOpen = false;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ===== GUARDADO EN EL REPO ===== */
+// Cada cambio se anota y, al rato, se guarda solo como un commit (agrupa los cambios seguidos).
+async function persistChanges(toastMsg) {
+  APP_DATA.updatedAt = Date.now();
+  Remoto.guardar(toastMsg);
+  if (toastMsg) showToast(toastMsg);
+}
+
+function mostrarEstadoGuardado(estado, detalle) {
+  const badge = document.getElementById('dirtyBadge');
+  clearTimeout(mostrarEstadoGuardado._timer);
+  badge.classList.remove('hidden', 'ok', 'error');
+  badge.onclick = null;
+  badge.title = '';
+  if (estado === 'pendiente') badge.textContent = '● Cambios sin guardar';
+  if (estado === 'guardando') badge.textContent = '⟳ Guardando…';
+  if (estado === 'guardado') {
+    badge.textContent = '✓ Guardado';
+    badge.classList.add('ok');
+    mostrarEstadoGuardado._timer = setTimeout(() => badge.classList.add('hidden'), 2500);
+  }
+  if (estado === 'error') {
+    badge.textContent = '⚠ No se guardó · Reintentar';
+    badge.classList.add('error');
+    badge.title = detalle || '';
+    badge.onclick = () => Remoto.reintentar();
+  }
+}
+
+// Llegaron cambios de otra persona: redibujar lo que se está viendo (sin interrumpir si se está escribiendo).
+function refrescarVista() {
+  if (!activeLevelId) { renderHome(); return; }
+  if (!getActiveLevel()) { goHome(); return; }
+  renderLevel();
+  const modalAbierto = document.getElementById('modalBackdrop').classList.contains('open');
+  const escribiendo = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (modalAbierto && !escribiendo && getCurrentModalProp()) renderModal();
+}
+
+function mostrarCarga(texto, esError = false) {
+  const c = document.getElementById('carga');
+  document.getElementById('cargaTexto').textContent = texto;
+  c.classList.toggle('error', esError);
+  c.classList.toggle('hidden', !texto);
+}
+
+/* ===== INIT ===== */
+async function bootstrap() {
+  if (!Remoto.haySesion()) { Remoto.irAPared(); return; }
+  Remoto.alCambiarEstado = mostrarEstadoGuardado;
+  Remoto.alCambiarRemoto = refrescarVista;
+  try {
+    APP_DATA = await Remoto.cargar((hechas, total) => {
+      if (total) mostrarCarga(`Cargando imágenes ${hechas}/${total}…`);
+    });
+  } catch (e) {
+    console.error(e);
+    mostrarCarga(`No se pudieron cargar los datos: ${e.message || e}`, true);
+    return;
+  }
+  mostrarCarga('');
+  goHome();
+}
+
+// Al volver a la pestaña, traer lo que hayan guardado otros.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && APP_DATA) Remoto.refrescar().catch((e) => console.error(e));
+});
+window.addEventListener('beforeunload', (e) => {
+  if (Remoto.hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ===== NAVIGATION ===== */
+function getActiveLevel() {
+  return APP_DATA.levels.find(l => l.id === activeLevelId) || null;
+}
+
+function goHome() {
+  activeLevelId = null;
+  document.getElementById('homeView').classList.remove('hidden');
+  document.getElementById('levelView').classList.add('hidden');
+  document.getElementById('btnBackHome').classList.add('hidden');
+  document.getElementById('headerBreadcrumb').classList.add('hidden');
+  renderHome();
+}
+
+function openLevel(levelId) {
+  activeLevelId = levelId;
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+  document.getElementById('homeView').classList.add('hidden');
+  document.getElementById('levelView').classList.remove('hidden');
+  document.getElementById('btnBackHome').classList.remove('hidden');
+  document.getElementById('headerBreadcrumb').classList.remove('hidden');
+  document.getElementById('bcLevelName').textContent = lvl.nombre;
+  document.getElementById('lvlTitleInline').textContent = lvl.icon ? `${lvl.icon} ${lvl.nombre}` : lvl.nombre;
+  document.getElementById('fuentesText').textContent = lvl.fuentes || 'Sin fuentes especificadas';
+
+  resetFilters(false);
+  setSubView('grid');
+}
+
+/* ===== RENDER HOME ===== */
+function renderHome() {
+  const totalLevels = APP_DATA.levels.length;
+  const allProps = APP_DATA.levels.flatMap(l => l.props);
+  const withImgs = allProps.filter(p => p.imagenes && p.imagenes.length > 0).length;
+  const inUnity = allProps.filter(p => p.estado_3d === 'En Unity').length;
+
+  document.getElementById('globalKpis').innerHTML = `
+    <div class="kpi-card"><span>Niveles GDD</span><strong>${totalLevels}</strong></div>
+    <div class="kpi-card"><span>Props Relevados</span><strong>${allProps.length}</strong></div>
+    <div class="kpi-card"><span>Con Imagen Vinculada</span><strong>${withImgs} / ${allProps.length}</strong></div>
+    <div class="kpi-card"><span>Completados en Unity</span><strong>${inUnity}</strong></div>
+  `;
+
+  const grid = document.getElementById('levelsGrid');
+  grid.innerHTML = APP_DATA.levels.map(lvl => {
+    const total = lvl.props.length;
+    const imgCount = lvl.props.filter(p => p.imagenes && p.imagenes.length > 0).length;
+    const unityCount = lvl.props.filter(p => p.estado_3d === 'En Unity').length;
+    const pct = total ? Math.round((unityCount / total) * 100) : 0;
+
+    // Preview mosaic of up to 4 prop images
+    const previewImgs = [];
+    for (const p of lvl.props) {
+      if (p.imagenes && p.imagenes.length) {
+        previewImgs.push(p.imagenes[0].src);
+        if (previewImgs.length === 4) break;
+      }
+    }
+    const bannerHtml = lvl.cover_image
+      ? `<img src="${lvl.cover_image}" alt="${escapeHtml(lvl.nombre)}" style="width:100%;height:100%;object-fit:cover;display:block;">`
+      : previewImgs.length >= 2
+        ? `<div class="level-mosaic">${previewImgs.map(src => `<img src="${src}" alt="">`).join('')}</div>`
+        : previewImgs.length === 1
+          ? `<img src="${previewImgs[0]}" style="width:100%;height:100%;object-fit:contain;background:#eef3f8;padding:12px;">`
+          : `<div class="level-empty-banner">
+               ${lvl.icon ? `<div class="big-icon">${escapeHtml(lvl.icon)}</div>` : `<div style="font-size:1.8rem; font-weight:800; letter-spacing:0.08em; color:var(--accent); opacity:0.65;">${escapeHtml(lvl.id)}</div>`}
+               <div style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">${escapeHtml(lvl.estado)}</div>
+             </div>`;
+
+    const statusTagCls = total > 0 ? 'tag-esencial' : 'tag-polish';
+    return `
+      <div class="level-card" onclick="openLevel('${lvl.id}')">
+        <div class="level-banner">
+          <span class="level-id-pill">${lvl.id}</span>
+          <button class="level-edit-btn" onclick="event.stopPropagation(); openLevelFormModal('${lvl.id}')">✎ Editar</button>
+          ${bannerHtml}
+        </div>
+        <div class="level-body">
+          <div class="level-title-row">
+            <h3>${lvl.icon ? `${escapeHtml(lvl.icon)} ` : ''}${escapeHtml(lvl.nombre)}</h3>
+            <span class="tag ${statusTagCls}">${lvl.estado}</span>
+          </div>
+          <div class="level-sub">${lvl.subtitulo || ''}</div>
+          <div class="level-stats-row">
+            <span><strong>${total}</strong> props</span>
+            <span><strong>${imgCount}</strong> con imagen</span>
+            <span><strong>${(lvl.sheets_meta || []).length}</strong> sheets</span>
+          </div>
+          <div class="level-footer">
+            <div class="progress-wrap">
+              <span>${unityCount}/${total} en Unity</span>
+              <div class="progress-track" style="width:90px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+            </div>
+            <span style="font-size:0.8rem; font-weight:700; color:var(--accent);">Abrir nivel →</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ===== LEVEL VIEW & FILTERS ===== */
+function refreshLevelFilterOptions() {
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+
+  const zonaSel = document.getElementById('zonaFilter');
+  const prevZona = zonaSel.value;
+  const zonaSet = new Set([...Object.keys(lvl.zonas || {}), ...lvl.props.map(p => p.zona).filter(Boolean)]);
+  zonaSel.innerHTML = '<option value="">Todas las zonas</option>' +
+    [...zonaSet].map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
+  if ([...zonaSet].includes(prevZona)) zonaSel.value = prevZona;
+
+  const tagSel = document.getElementById('tagFilter');
+  const prevTag = tagSel.value;
+  const tagCounts = {};
+  lvl.props.forEach(p => (p.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
+  const sortedTags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
+  tagSel.innerHTML = '<option value="">Todas las etiquetas</option>' +
+    sortedTags.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)} (${tagCounts[t]})</option>`).join('');
+  if (sortedTags.includes(prevTag)) tagSel.value = prevTag;
+
+  const sheetsBtn = document.getElementById('btnSheets');
+  sheetsBtn.textContent = `Prop Sheets (${(lvl.sheets_meta || []).length})`;
+}
+
+function resetFilters(doRender = true) {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('zonaFilter').value = '';
+  document.getElementById('tagFilter').value = '';
+  document.getElementById('visualFilter').value = '';
+  document.getElementById('estado3dFilter').value = '';
+  if (doRender) renderLevel();
+}
+
+function setSubView(v) {
+  currentSubView = v;
+  ['grid', 'table', 'sheets', 'concepts', 'kits'].forEach(name => {
+    document.getElementById(name + 'View').classList.toggle('hidden', name !== v);
+    document.getElementById('btn' + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle('active', name === v);
+  });
+  renderLevel();
+}
+
+function getTagClass(val) {
+  const v = (val || '').toLowerCase();
+  if (v === 'hero') return 'tag-hero';
+  if (v === 'secundario') return 'tag-sec';
+  if (v === 'set dressing') return 'tag-set';
+  if (v.startsWith('esencial')) return 'tag-esencial';
+  if (v.startsWith('polish')) return 'tag-polish';
+  return 'tag-custom';
+}
+
+function statusBadgeEmoji(st) {
+  if (st === 'En Unity') return '🟢 En Unity';
+  if (st === 'Texturizado') return '🟣 Texturizado';
+  if (st === 'Modelado') return '🟡 Modelado';
+  if (st === 'Blockout') return '🔵 Blockout';
+  return '⚪ Pendiente';
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getPropSheets(p) {
+  const set = new Set();
+  if (Array.isArray(p.sheets)) p.sheets.forEach(s => { if (s) set.add(s); });
+  if (typeof p.sheet === 'string' && p.sheet) set.add(p.sheet);
+  (p.imagenes || []).forEach(im => { if (im && im.sheet) set.add(im.sheet); });
+  return [...set].sort();
+}
+
+function getPropSheetRefs(p) {
+  const set = new Set();
+  if (Array.isArray(p.sheet_refs)) p.sheet_refs.forEach(r => { if (r) set.add(r); });
+  (p.imagenes || []).forEach(im => {
+    if (im && im.ref && /^S\d+-/i.test(im.ref)) set.add(im.ref);
+  });
+  return [...set];
+}
+
+function syncPropSheetsFromImages(p) {
+  const sheets = new Set();
+  const refs = new Set();
+  (p.imagenes || []).forEach(im => {
+    if (im && im.sheet) sheets.add(im.sheet);
+    if (im && im.ref && /^S\d+-/i.test(im.ref)) refs.add(im.ref);
+  });
+  p.sheets = [...sheets].sort();
+  p.sheet_refs = [...refs];
+}
+
+function renderLevel() {
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+
+  refreshLevelFilterOptions();
+
+  const done = lvl.props.filter(p => p.estado_3d === 'En Unity').length;
+  const inProg = lvl.props.filter(p => ['Blockout','Modelado','Texturizado'].includes(p.estado_3d)).length;
+  const pct = lvl.props.length ? Math.round((done / lvl.props.length) * 100) : 0;
+  document.getElementById('progressLabel').textContent = `Avance 3D: ${done}/${lvl.props.length} en Unity` + (inProg ? ` (${inProg} en curso)` : '');
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const zon = document.getElementById('zonaFilter').value;
+  const tagF = document.getElementById('tagFilter').value;
+  const vis = document.getElementById('visualFilter').value;
+  const st3d = document.getElementById('estado3dFilter').value;
+
+  filteredProps = lvl.props.filter(p => {
+    const sRefs = getPropSheetRefs(p).join(' ').toLowerCase();
+    const sIds = getPropSheets(p).map(s => s.toLowerCase());
+    const qClean = q.endsWith('-') ? q.slice(0, -1) : q;
+    const tagsStr = (p.tags || []).join(' ').toLowerCase();
+    const hasImg = p.imagenes && p.imagenes.length > 0;
+    const matchQ = !q ||
+      p.codigo.toLowerCase().includes(q) ||
+      sRefs.includes(q) ||
+      sIds.includes(q) ||
+      (q.endsWith('-') && sIds.includes(qClean)) ||
+      p.nombre.toLowerCase().includes(q) ||
+      (p.zona || '').toLowerCase().includes(q) ||
+      tagsStr.includes(q) ||
+      (p.funcion || '').toLowerCase().includes(q) ||
+      (p.modularidad || '').toLowerCase().includes(q) ||
+      (p.kit || '').toLowerCase().includes(q) ||
+      (p.comentario_alan || '').toLowerCase().includes(q) ||
+      (p.comentario_camilo || '').toLowerCase().includes(q);
+    const matchVis = !vis || (vis === 'con_img' ? hasImg : !hasImg);
+    const matchTag = !tagF || (p.tags || []).includes(tagF);
+    const matchSt = !st3d || (p.estado_3d || 'Pendiente') === st3d;
+    return matchQ && (!zon || p.zona === zon) && matchTag && matchVis && matchSt;
+  });
+
+  const withImgCount = filteredProps.filter(p => p.imagenes && p.imagenes.length > 0).length;
+  document.getElementById('counterText').textContent =
+    `Mostrando ${filteredProps.length} de ${lvl.props.length} props (${withImgCount} con imagen)`;
+
+  if (currentSubView === 'grid') renderGrid(lvl);
+  else if (currentSubView === 'table') renderTable(lvl);
+  else if (currentSubView === 'sheets') renderSheets(lvl);
+  else if (currentSubView === 'concepts') renderConcepts(lvl);
+  else if (currentSubView === 'kits') renderKits(lvl);
+}
+
+function renderCardVisual(p) {
+  const st = p.estado_3d || 'Pendiente';
+  const stPill = st !== 'Pendiente' ? `<span class="status-dot-pill">${statusBadgeEmoji(st)}</span>` : '';
+  const imgs = p.imagenes || [];
+  const refBadge = imgs.length
+    ? `<span class="sheet-pill">${imgs.length === 1 ? (imgs[0].ref || 'IMG') : `${imgs.length} imgs`}</span>`
+    : '';
+
+  if (imgs.length === 1) {
+    return `
+      <div class="card-img-wrap">
+        <span class="code-pill">${escapeHtml(p.codigo)}</span>
+        ${refBadge}
+        ${stPill}
+        <img src="${imgs[0].src}" alt="${escapeHtml(p.nombre)}" loading="lazy">
+      </div>`;
+  } else if (imgs.length > 1) {
+    return `
+      <div class="card-img-wrap dual">
+        <span class="code-pill">${escapeHtml(p.codigo)}</span>
+        ${refBadge}
+        ${stPill}
+        ${imgs.slice(0, 2).map(im => `<img src="${im.src}" alt="${escapeHtml(im.label || p.nombre)}" loading="lazy">`).join('')}
+      </div>`;
+  } else {
+    return `
+      <div class="card-img-wrap no-img">
+        <span class="code-pill">${escapeHtml(p.codigo)}</span>
+        ${stPill}
+        <div style="font-size:1.7rem; opacity:0.65;">🖼️</div>
+        <div class="no-img-cta">+ Agregar imagen</div>
+      </div>`;
+  }
+}
+
+function renderGrid(lvl) {
+  const container = document.getElementById('gridView');
+  if (!lvl.props.length) {
+    container.innerHTML = `
+      <div class="empty-level-box">
+        ${lvl.icon ? `<div style="font-size:2.6rem;">${escapeHtml(lvl.icon)}</div>` : ''}
+        <h3>${escapeHtml(lvl.nombre)} todavía no tiene props cargados</h3>
+        <p style="color:var(--text-muted); max-width:460px; font-size:0.88rem;">Podés agregar props manualmente desde acá o sumar el próximo relevamiento y sus Prop Sheets cuando estén listos.</p>
+        <button class="btn primary" onclick="openNewPropModal()">+ Agregar primer prop</button>
+      </div>`;
+    return;
+  }
+  if (!filteredProps.length) {
+    container.innerHTML = '<div style="padding:40px; text-align:center; color:var(--text-muted);">No hay props que coincidan con los filtros seleccionados.</div>';
+    return;
+  }
+
+  const byZone = {};
+  filteredProps.forEach(p => {
+    const z = p.zona || 'Sin zona';
+    if (!byZone[z]) byZone[z] = [];
+    byZone[z].push(p);
+  });
+
+  container.innerHTML = Object.entries(byZone).map(([zName, items]) => `
+    <section class="zone-section">
+      <div class="zone-header">
+        <h2>${escapeHtml(zName)} <span style="color:var(--accent); font-weight:600; font-size:0.85rem;">(${items.length})</span></h2>
+        ${(lvl.zonas && lvl.zonas[zName]) ? `<p>${escapeHtml(lvl.zonas[zName])}</p>` : ''}
+      </div>
+      <div class="grid">
+        ${items.map(p => `
+          <div class="card" onclick="openModalByCode('${escapeHtml(p.codigo)}')">
+            ${renderCardVisual(p)}
+            <div class="card-body">
+              <div class="card-title">${escapeHtml(p.nombre)}</div>
+              <div class="card-desc">${escapeHtml(p.modularidad || p.funcion || '')}</div>
+              ${(p.comentario_alan || p.comentario_camilo) ? `
+                <div class="card-comments">
+                  ${p.comentario_alan ? `<div class="card-comment-item alan"><span class="card-comment-author">Alan:</span>${escapeHtml(p.comentario_alan)}</div>` : ''}
+                  ${p.comentario_camilo ? `<div class="card-comment-item camilo"><span class="card-comment-author">Camilo:</span>${escapeHtml(p.comentario_camilo)}</div>` : ''}
+                </div>` : ''}
+              <div class="tags">
+                ${(p.tags || []).map(t => `<span class="tag ${getTagClass(t)}">${escapeHtml(t)}</span>`).join('')}
+                ${p.kit ? `<span class="tag tag-kit">🧩 ${escapeHtml(p.kit.split(':')[0])}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </section>
+  `).join('');
+}
+
+function renderTable(lvl) {
+  const tbody = document.getElementById('tableBody');
+  if (!filteredProps.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">No hay props para mostrar.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filteredProps.map(p => {
+    const imgs = p.imagenes || [];
+    const thumb = imgs.length
+      ? `<img class="thumb-mini" src="${imgs[0].src}" alt="${escapeHtml(p.nombre)}">`
+      : `<div class="thumb-empty">+ Img</div>`;
+    return `
+      <tr class="prop-row" onclick="openModalByCode('${escapeHtml(p.codigo)}')">
+        <td>${thumb}</td>
+        <td>
+          <div class="mono">${escapeHtml(p.codigo)}</div>
+          ${getPropSheetRefs(p).length ? `<div style="font-size:0.71rem; color:var(--text-muted); margin-top:2px;">Sheet: ${escapeHtml(getPropSheetRefs(p).join(', '))}</div>` : ''}
+        </td>
+        <td>
+          <strong>${escapeHtml(p.nombre)}</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(p.zona)}</div>
+          ${p.comentario_alan ? `<div style="font-size:0.72rem; color:var(--accent); margin-top:3px;"><strong>Alan:</strong> ${escapeHtml(p.comentario_alan)}</div>` : ''}
+          ${p.comentario_camilo ? `<div style="font-size:0.72rem; color:var(--hero); margin-top:2px;"><strong>Camilo:</strong> ${escapeHtml(p.comentario_camilo)}</div>` : ''}
+        </td>
+        <td>
+          <div style="display:flex; flex-wrap:wrap; gap:4px; max-width:190px;">
+            ${(p.tags || []).map(t => `<span class="tag ${getTagClass(t)}">${escapeHtml(t)}</span>`).join('')}
+          </div>
+        </td>
+        <td style="max-width:250px;">${escapeHtml(p.funcion)}</td>
+        <td style="max-width:270px; color:var(--text-muted);">${escapeHtml(p.modularidad)}</td>
+        <td style="white-space:nowrap; font-size:0.76rem;">${statusBadgeEmoji(p.estado_3d || 'Pendiente')}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderSheets(lvl) {
+  const sGrid = document.getElementById('sheetsView');
+  const meta = lvl.sheets_meta || [];
+  if (!meta.length) {
+    sGrid.innerHTML = '<div class="empty-level-box" style="grid-column:1/-1;"><p style="color:var(--text-muted);">Este nivel todavía no tiene Prop Sheets cargadas.</p></div>';
+    return;
+  }
+  sGrid.innerHTML = meta.map(s => {
+    const linkedProps = lvl.props.filter(p => getPropSheets(p).includes(s.id));
+    return `
+      <div class="sheet-card">
+        <img src="${lvl.sheets_images[s.id]}" alt="${escapeHtml(s.title)}" onclick="openLightbox('${s.id}', '${escapeHtml(s.title)}')">
+        <div class="sheet-card-footer">
+          <div>
+            <strong>${escapeHtml(s.title)}</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted)">${s.count} visuales · Vinculada a ${linkedProps.length} ${linkedProps.length === 1 ? 'prop' : 'props'} · Clic en la imagen para ampliar</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" onclick="openLightbox('${s.id}', '${escapeHtml(s.title)}')">Ampliar</button>
+            <button class="btn primary" onclick="filterBySheet('${s.id}')">Ver fichas</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderKits(lvl) {
+  const el = document.getElementById('kitsView');
+  const kits = lvl.kits || [];
+  el.innerHTML = `
+    <div class="scope-card">
+      <div>
+        <h3>Fuentes y Referentes del Nivel</h3>
+        <p>${escapeHtml(lvl.fuentes || 'Sin datos')}</p>
+      </div>
+      <div>
+        <h3>Alcance del Relevamiento</h3>
+        <p>${escapeHtml(lvl.alcance || 'Sin datos')}</p>
+      </div>
+    </div>
+    ${kits.length ? `
+      <h2 style="font-size:1.05rem; margin-bottom:14px;">Kits Modulares Sugeridos para Producción 3D</h2>
+      <div class="kits-grid">
+        ${kits.map(k => {
+          const props = k.codigos.map(c => lvl.props.find(p => p.codigo === c)).filter(Boolean);
+          return `
+            <div class="kit-card">
+              <h3>🧩 ${escapeHtml(k.titulo)}</h3>
+              <p>${escapeHtml(k.descripcion)}</p>
+              <div class="kit-props">
+                ${props.map(p => `
+                  <button class="kit-chip" onclick="openModalByCode('${escapeHtml(p.codigo)}')">
+                    ${(p.imagenes && p.imagenes.length) ? `<img src="${p.imagenes[0].src}" alt="">` : '🖼️'}
+                    <span><strong>${escapeHtml(p.codigo.split('-').slice(2).join('-'))}</strong> · ${escapeHtml(p.nombre)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '<div class="empty-level-box"><p style="color:var(--text-muted);">Todavía no hay kits modulares definidos para este nivel.</p></div>'}
+  `;
+}
+
+function filterBySheet(sheetId) {
+  resetFilters(false);
+  document.getElementById('searchInput').value = sheetId + '-';
+  setSubView('grid');
+}
+
+/* ===== MODAL FICHA DE PROP ===== */
+function getCurrentModalProp() {
+  const lvl = getActiveLevel();
+  if (!lvl || !currentModalPropCode) return null;
+  return lvl.props.find(p => p.codigo === currentModalPropCode) || null;
+}
+
+function openModalByCode(code) {
+  currentModalPropCode = code;
+  currentModalImgIdx = 0;
+  isPropEditMode = false;
+  isTagDrawerOpen = false;
+  renderModal();
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+
+function renderModal() {
+  const lvl = getActiveLevel();
+  const p = getCurrentModalProp();
+  if (!lvl || !p) return;
+
+  const imgs = p.imagenes || [];
+  if (currentModalImgIdx >= imgs.length) currentModalImgIdx = Math.max(0, imgs.length - 1);
+
+  const vis = document.getElementById('modalVisual');
+  if (imgs.length > 0) {
+    vis.classList.remove('dark-placeholder');
+    const curImg = imgs[currentModalImgIdx];
+    vis.innerHTML = `
+      <div class="modal-img-stage">
+        <img class="main-img" src="${curImg.src}" alt="${escapeHtml(curImg.label || p.nombre)}">
+        <div style="font-size:0.78rem; font-weight:700; color:#334155; text-align:center;">
+          ${curImg.ref ? `${escapeHtml(curImg.ref)} · ` : ''}${escapeHtml(curImg.label || 'Imagen del asset')}
+        </div>
+        ${imgs.length > 1 ? `
+          <div class="modal-thumbs">
+            ${imgs.map((im, i) => `
+              <button class="modal-thumb-btn ${i === currentModalImgIdx ? 'active' : ''}" draggable="true"
+                title="Clic para ver · Arrastrá para cambiar el orden"
+                onclick="switchModalImg(${i})"
+                ondragstart="handleThumbDragStart(event, ${i})"
+                ondragover="handleThumbDragOver(event, ${i})"
+                ondragleave="handleThumbDragLeave(event)"
+                ondrop="handleThumbDrop(event, ${i})"
+                ondragend="handleThumbDragEnd(event)">
+                <img src="${im.src}" alt="" draggable="false"> ${escapeHtml(im.ref || ('#' + (i+1)))}
+              </button>
+            `).join('')}
+          </div>` : ''}
+      </div>
+      <div class="img-toolbar">
+        <button class="btn primary sm" onclick="triggerImageUpload()">+ Agregar imagen</button>
+        ${imgs.length > 1 ? `<button class="btn sm" onclick="moveCurrentImage(-1)" ${currentModalImgIdx === 0 ? 'disabled' : ''} title="Mover imagen un slot a la izquierda">← Mover</button>` : ''}
+        ${imgs.length > 1 ? `<button class="btn sm" onclick="moveCurrentImage(1)" ${currentModalImgIdx === imgs.length - 1 ? 'disabled' : ''} title="Mover imagen un slot a la derecha">Mover →</button>` : ''}
+        ${imgs.length > 1 && currentModalImgIdx > 0 ? `<button class="btn sm" onclick="setCoverImage()">★ Portada</button>` : ''}
+        <button class="btn sm" onclick="renameCurrentImage()">✎ Título</button>
+        <button class="btn danger sm" onclick="deleteCurrentImage()">🗑️ Quitar</button>
+        <div class="drop-hint">${imgs.length > 1 ? 'Arrastrá las miniaturas o usá ← / → para reordenar · También podés soltar o pegar (Ctrl+V) nuevas imágenes' : 'Podés arrastrar imágenes acá o pegar una captura con Ctrl+V'}</div>
+      </div>
+    `;
+  } else {
+    vis.classList.add('dark-placeholder');
+    vis.innerHTML = `
+      <div class="modal-img-stage">
+        <div style="font-size:3rem; opacity:0.8;">🖼️</div>
+        <div style="font-size:0.95rem; font-weight:700; color:var(--text);">Este prop todavía no tiene imagen</div>
+        <p style="font-size:0.8rem; color:var(--text-muted); max-width:290px;">
+          Subí una imagen desde tu PC, arrastrala hasta acá o pegá directamente con <strong>Ctrl+V</strong>.
+        </p>
+        <button class="btn primary" style="margin-top:6px;" onclick="triggerImageUpload()">+ Agregar imagen</button>
+      </div>
+      <div class="drop-hint">Formatos soportados: PNG, JPG, WebP (se optimizan automáticamente)</div>
+    `;
+  }
+
+  document.getElementById('mCode').textContent = p.codigo;
+  document.getElementById('mKitBadge').innerHTML = p.kit
+    ? `<span class="tag tag-kit">🧩 ${escapeHtml(p.kit)}</span>`
+    : '';
+  document.getElementById('mTitle').textContent = p.nombre;
+  document.getElementById('mZone').textContent = p.zona || 'Sin zona';
+  document.getElementById('mFuncion').textContent = p.funcion || '—';
+  document.getElementById('mModularidad').textContent = p.modularidad || '—';
+  document.getElementById('mCommentAlan').value = p.comentario_alan || '';
+  document.getElementById('mCommentCamilo').value = p.comentario_camilo || '';
+  document.getElementById('mCommentAlanSaved').classList.remove('visible');
+  document.getElementById('mCommentCamiloSaved').classList.remove('visible');
+  document.getElementById('mStatus3D').value = p.estado_3d || 'Pendiente';
+
+  // Edit / Read text fields toggle
+  document.getElementById('propReadFields').classList.toggle('hidden', isPropEditMode);
+  document.getElementById('propEditFields').classList.toggle('hidden', !isPropEditMode);
+  document.getElementById('btnTogglePropEdit').textContent = isPropEditMode ? 'Cerrar edición' : '✎ Editar';
+  if (isPropEditMode) {
+    document.getElementById('eNombre').value = p.nombre || '';
+    document.getElementById('eZona').value = p.zona || '';
+    document.getElementById('eKit').value = p.kit || '';
+    document.getElementById('eFuncion').value = p.funcion || '';
+    document.getElementById('eModularidad').value = p.modularidad || '';
+  }
+
+  // Render Editable Tags
+  const tagsBox = document.getElementById('mTagsEditable');
+  const curTags = p.tags || [];
+  tagsBox.innerHTML = curTags.length
+    ? curTags.map((t, idx) => `
+        <span class="tag editable ${getTagClass(t)}">
+          <span class="tag-text" title="Clic para editar etiqueta" onclick="editTag(${idx})">${escapeHtml(t)}</span>
+          <button class="tag-del" title="Quitar etiqueta" onclick="removeTag(${idx})">×</button>
+        </span>
+      `).join('')
+    : '<span style="font-size:0.72rem; color:var(--text-muted);">Sin tags</span>';
+
+  // Sync collapsible tag drawer
+  const tagDrawer = document.getElementById('tagDrawer');
+  const tagToggleBtn = document.getElementById('btnToggleTagDrawer');
+  if (tagDrawer) tagDrawer.classList.toggle('hidden', !isTagDrawerOpen);
+  if (tagToggleBtn) {
+    tagToggleBtn.classList.toggle('active', isTagDrawerOpen);
+    tagToggleBtn.textContent = isTagDrawerOpen ? 'Listo ✓' : '+ Tag';
+  }
+
+  // Render Tag Suggestions (tags used in level + presets, excluding already assigned)
+  const levelTagPool = new Set(PRESET_TAGS);
+  lvl.props.forEach(pr => (pr.tags || []).forEach(t => levelTagPool.add(t)));
+  const suggestions = [...levelTagPool].filter(t => !curTags.includes(t)).slice(0, 10);
+  document.getElementById('tagSuggestions').innerHTML = suggestions.map(t =>
+    `<button class="suggest-chip" onclick="quickAddTag('${escapeHtml(t).replace(/'/g, "\\'")}')">+ ${escapeHtml(t)}</button>`
+  ).join('');
+
+  // Show "Ver Sheet" button if current image comes from a sheet
+  const propSheets = getPropSheets(p);
+  const curImgSheet = imgs[currentModalImgIdx]?.sheet || propSheets[0];
+  const hasSheet = Boolean(curImgSheet && lvl.sheets_images && lvl.sheets_images[curImgSheet]);
+  document.getElementById('btnViewFullSheet').classList.toggle('hidden', !hasSheet);
+}
+
+/* ===== TAG EDITING ACTIONS ===== */
+function toggleTagDrawer(forceState) {
+  isTagDrawerOpen = typeof forceState === 'boolean' ? forceState : !isTagDrawerOpen;
+  const tagDrawer = document.getElementById('tagDrawer');
+  const tagToggleBtn = document.getElementById('btnToggleTagDrawer');
+  if (tagDrawer) tagDrawer.classList.toggle('hidden', !isTagDrawerOpen);
+  if (tagToggleBtn) {
+    tagToggleBtn.classList.toggle('active', isTagDrawerOpen);
+    tagToggleBtn.textContent = isTagDrawerOpen ? 'Listo ✓' : '+ Tag';
+  }
+  if (isTagDrawerOpen) {
+    setTimeout(() => document.getElementById('newTagInput')?.focus(), 20);
+  }
+}
+
+async function addTagFromInput() {
+  const inp = document.getElementById('newTagInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  inp.value = '';
+  await quickAddTag(val);
+}
+
+async function quickAddTag(tagText) {
+  const p = getCurrentModalProp();
+  if (!p) return;
+  if (!p.tags) p.tags = [];
+  if (p.tags.some(t => t.toLowerCase() === tagText.toLowerCase())) {
+    showToast('Esa etiqueta ya está agregada');
+    return;
+  }
+  p.tags.push(tagText);
+  await persistChanges(`Etiqueta "${tagText}" agregada`);
+  renderModal();
+  renderLevel();
+}
+
+async function removeTag(idx) {
+  const p = getCurrentModalProp();
+  if (!p || !p.tags) return;
+  const removed = p.tags.splice(idx, 1)[0];
+  await persistChanges(`Etiqueta "${removed}" quitada`);
+  renderModal();
+  renderLevel();
+}
+
+async function editTag(idx) {
+  const p = getCurrentModalProp();
+  if (!p || !p.tags) return;
+  const current = p.tags[idx];
+  const updated = prompt('Editar etiqueta (dejá vacío para quitarla):', current);
+  if (updated === null) return;
+  const clean = updated.trim();
+  if (!clean) {
+    p.tags.splice(idx, 1);
+    await persistChanges(`Etiqueta "${current}" quitada`);
+  } else if (clean !== current) {
+    p.tags[idx] = clean;
+    await persistChanges(`Etiqueta renombrada a "${clean}"`);
+  }
+  renderModal();
+  renderLevel();
+}
+
+/* ===== PROP TEXT EDITING ===== */
+function togglePropEditMode(forceState) {
+  isPropEditMode = typeof forceState === 'boolean' ? forceState : !isPropEditMode;
+  renderModal();
+}
+
+async function savePropTextEdits() {
+  const p = getCurrentModalProp();
+  if (!p) return;
+  const nombre = document.getElementById('eNombre').value.trim();
+  if (!nombre) { alert('El nombre no puede estar vacío.'); return; }
+  p.nombre = nombre;
+  p.zona = document.getElementById('eZona').value.trim() || p.zona;
+  p.kit = document.getElementById('eKit').value.trim();
+  p.funcion = document.getElementById('eFuncion').value.trim();
+  p.modularidad = document.getElementById('eModularidad').value.trim();
+  isPropEditMode = false;
+  await persistChanges('Ficha actualizada');
+  renderModal();
+  renderLevel();
+}
+
+async function deleteCurrentProp() {
+  const lvl = getActiveLevel();
+  const p = getCurrentModalProp();
+  if (!lvl || !p) return;
+  if (!confirm(`¿Eliminar el prop "${p.nombre}" (${p.codigo})?`)) return;
+  lvl.props = lvl.props.filter(item => item.codigo !== p.codigo);
+  closeModal();
+  await persistChanges('Prop eliminado');
+  renderLevel();
+}
+
+/* ===== IMAGE UPLOAD / DRAG&DROP / PASTE / MANAGE ===== */
+function triggerImageUpload() {
+  const inp = document.getElementById('hiddenImageInput');
+  inp.value = '';
+  inp.click();
+}
+
+function handleDragOver(e) {
+  if (draggingThumbIdx !== null) return;
+  e.preventDefault();
+  document.getElementById('modalVisual').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  if (draggingThumbIdx !== null) return;
+  document.getElementById('modalVisual').classList.remove('drag-over');
+}
+async function handleDropImage(e) {
+  if (draggingThumbIdx !== null) return;
+  e.preventDefault();
+  document.getElementById('modalVisual').classList.remove('drag-over');
+  const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) await addImagesToCurrentProp(files);
+}
+
+/* ===== REORDENAR SLOTS DE IMÁGENES ===== */
+async function moveCurrentImage(delta) {
+  const p = getCurrentModalProp();
+  if (!p || !p.imagenes || p.imagenes.length < 2) return;
+  const targetIdx = currentModalImgIdx + delta;
+  if (targetIdx < 0 || targetIdx >= p.imagenes.length) return;
+  await reorderPropImage(currentModalImgIdx, targetIdx);
+}
+
+async function reorderPropImage(fromIdx, toIdx) {
+  const p = getCurrentModalProp();
+  if (!p || !p.imagenes || fromIdx === toIdx) return;
+  if (fromIdx < 0 || toIdx < 0 || fromIdx >= p.imagenes.length || toIdx >= p.imagenes.length) return;
+  const [moved] = p.imagenes.splice(fromIdx, 1);
+  p.imagenes.splice(toIdx, 0, moved);
+  currentModalImgIdx = toIdx;
+  await persistChanges('Orden de imágenes actualizado');
+  renderModal();
+  renderLevel();
+}
+
+function handleThumbDragStart(e, idx) {
+  draggingThumbIdx = idx;
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', String(idx)); } catch (_) {}
+  e.currentTarget.classList.add('dragging');
+}
+
+function handleThumbDragOver(e, idx) {
+  if (draggingThumbIdx === null) return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.dataTransfer.dropEffect = 'move';
+  if (idx !== draggingThumbIdx) e.currentTarget.classList.add('thumb-drag-over');
+}
+
+function handleThumbDragLeave(e) {
+  e.currentTarget.classList.remove('thumb-drag-over');
+}
+
+async function handleThumbDrop(e, targetIdx) {
+  if (draggingThumbIdx === null) return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.currentTarget.classList.remove('thumb-drag-over');
+  const fromIdx = draggingThumbIdx;
+  draggingThumbIdx = null;
+  if (fromIdx !== targetIdx) {
+    await reorderPropImage(fromIdx, targetIdx);
+  }
+}
+
+function handleThumbDragEnd(e) {
+  draggingThumbIdx = null;
+  e.currentTarget.classList.remove('dragging');
+  document.querySelectorAll('.modal-thumb-btn.thumb-drag-over').forEach(el => el.classList.remove('thumb-drag-over'));
+}
+
+async function handleImageFileSelect(e) {
+  const files = [...(e.target.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) await addImagesToCurrentProp(files);
+}
+
+// Paste image with Ctrl+V while prop modal is open
+document.addEventListener('paste', async e => {
+  if (!document.getElementById('modalBackdrop').classList.contains('open')) return;
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+  const items = [...(e.clipboardData?.items || [])];
+  const imgFiles = items
+    .filter(it => it.type.startsWith('image/'))
+    .map(it => it.getAsFile())
+    .filter(Boolean);
+  if (imgFiles.length) {
+    e.preventDefault();
+    await addImagesToCurrentProp(imgFiles);
+  }
+});
+
+function compressImageFile(file, maxSide = 1080) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        // Prefer WebP (supports transparency & tiny size), fallback to JPEG
+        let dataUrl = canvas.toDataURL('image/webp', 0.88);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addImagesToCurrentProp(files) {
+  const p = getCurrentModalProp();
+  if (!p) return;
+  if (!p.imagenes) p.imagenes = [];
+  for (const f of files) {
+    try {
+      const src = await compressImageFile(f);
+      const cleanName = (f.name || 'Captura').replace(/\.[^.]+$/, '');
+      const refNum = p.imagenes.length + 1;
+      p.imagenes.push({
+        ref: `IMG-${String(refNum).padStart(2, '0')}`,
+        sheet: '',
+        label: cleanName,
+        src
+      });
+      currentModalImgIdx = p.imagenes.length - 1;
+    } catch (err) {
+      console.error(err);
+      showToast('Error al procesar la imagen');
+    }
+  }
+  await persistChanges(files.length > 1 ? `${files.length} imágenes agregadas` : 'Imagen agregada al asset');
+  renderModal();
+  renderLevel();
+}
+
+function switchModalImg(i) {
+  currentModalImgIdx = i;
+  renderModal();
+}
+
+async function setCoverImage() {
+  const p = getCurrentModalProp();
+  if (!p || !p.imagenes || currentModalImgIdx <= 0) return;
+  const [chosen] = p.imagenes.splice(currentModalImgIdx, 1);
+  p.imagenes.unshift(chosen);
+  currentModalImgIdx = 0;
+  await persistChanges('Imagen establecida como portada');
+  renderModal();
+  renderLevel();
+}
+
+async function renameCurrentImage() {
+  const p = getCurrentModalProp();
+  if (!p || !p.imagenes || !p.imagenes[currentModalImgIdx]) return;
+  const cur = p.imagenes[currentModalImgIdx];
+  const next = prompt('Título o referencia de esta imagen:', cur.label || '');
+  if (next === null) return;
+  cur.label = next.trim() || cur.label;
+  await persistChanges('Título de imagen actualizado');
+  renderModal();
+}
+
+async function deleteCurrentImage() {
+  const p = getCurrentModalProp();
+  if (!p || !p.imagenes || !p.imagenes[currentModalImgIdx]) return;
+  if (!confirm('¿Quitar esta imagen del prop?')) return;
+  p.imagenes.splice(currentModalImgIdx, 1);
+  syncPropSheetsFromImages(p);
+  currentModalImgIdx = Math.max(0, currentModalImgIdx - 1);
+  await persistChanges('Imagen quitada');
+  renderModal();
+  renderLevel();
+}
+
+/* ===== COMENTARIOS ALAN & CAMILO ===== */
+function scheduleSaveComments(who) {
+  clearTimeout(commentSaveTimer);
+  commentSaveTimer = setTimeout(() => savePropComments(who, true), 500);
+}
+
+async function savePropComments(who, silent = false) {
+  clearTimeout(commentSaveTimer);
+  const p = getCurrentModalProp();
+  if (!p) return;
+  const alanVal = document.getElementById('mCommentAlan').value.trim();
+  const camiloVal = document.getElementById('mCommentCamilo').value.trim();
+  const changed = (p.comentario_alan || '') !== alanVal || (p.comentario_camilo || '') !== camiloVal;
+  if (!changed) return;
+  p.comentario_alan = alanVal;
+  p.comentario_camilo = camiloVal;
+  await persistChanges(silent ? '' : 'Comentarios guardados');
+  if (who === 'alan' || !who) {
+    const h = document.getElementById('mCommentAlanSaved');
+    if (h) { h.classList.add('visible'); setTimeout(() => h.classList.remove('visible'), 1600); }
+  }
+  if (who === 'camilo' || !who) {
+    const h = document.getElementById('mCommentCamiloSaved');
+    if (h) { h.classList.add('visible'); setTimeout(() => h.classList.remove('visible'), 1600); }
+  }
+  renderLevel();
+}
+
+/* ===== MODAL STATUS & NAVIGATION ===== */
+async function updateStatus3D() {
+  const p = getCurrentModalProp();
+  if (!p) return;
+  p.estado_3d = document.getElementById('mStatus3D').value;
+  await persistChanges(`Estado cambiado a ${p.estado_3d}`);
+  renderLevel();
+}
+
+function closeModal(e) {
+  if (!e || e.target.id === 'modalBackdrop') {
+    savePropComments(null, true);
+    document.getElementById('modalBackdrop').classList.remove('open');
+    isPropEditMode = false;
+  }
+}
+
+function navModal(dir) {
+  savePropComments(null, true);
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+  const list = filteredProps.length ? filteredProps : lvl.props;
+  if (!list.length) return;
+  const idx = list.findIndex(p => p.codigo === currentModalPropCode);
+  const nextIdx = (idx === -1 ? 0 : (idx + dir + list.length) % list.length);
+  currentModalPropCode = list[nextIdx].codigo;
+  currentModalImgIdx = 0;
+  isPropEditMode = false;
+  isTagDrawerOpen = false;
+  renderModal();
+}
+
+function copyCode() {
+  const p = getCurrentModalProp();
+  if (!p) return;
+  navigator.clipboard.writeText(p.codigo);
+  showToast(`Copiado: ${p.codigo}`);
+}
+
+function openCurrentPropSheet() {
+  const lvl = getActiveLevel();
+  const p = getCurrentModalProp();
+  if (!lvl || !p) return;
+  const sId = p.imagenes?.[currentModalImgIdx]?.sheet || getPropSheets(p)[0];
+  if (!sId || !lvl.sheets_images?.[sId]) return;
+  const meta = (lvl.sheets_meta || []).find(s => s.id === sId);
+  openLightbox(sId, meta ? meta.title : sId);
+}
+
+function openLightbox(sheetId, title) {
+  const lvl = getActiveLevel();
+  if (!lvl || !lvl.sheets_images?.[sheetId]) return;
+  document.getElementById('lightboxTitle').textContent = title;
+  document.getElementById('lightboxImg').src = lvl.sheets_images[sheetId];
+  document.getElementById('sheetLightbox').classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('sheetLightbox').classList.remove('open');
+}
+
+/* ===== LEVEL CRUD (HOME) ===== */
+function openLevelFormModal(editLevelId = null) {
+  const delBtn = document.getElementById('lfDeleteBtn');
+  if (editLevelId) {
+    const lvl = APP_DATA.levels.find(l => l.id === editLevelId);
+    if (!lvl) return;
+    document.getElementById('levelFormHeading').textContent = `Editar Nivel: ${lvl.nombre}`;
+    document.getElementById('lfEditId').value = lvl.id;
+    document.getElementById('lfNombre').value = lvl.nombre || '';
+    document.getElementById('lfId').value = lvl.id || '';
+    document.getElementById('lfId').disabled = true;
+    document.getElementById('lfIcon').value = lvl.icon || '';
+    document.getElementById('lfEstado').value = lvl.estado || 'Pendiente de relevamiento';
+    document.getElementById('lfSubtitulo').value = lvl.subtitulo || '';
+    document.getElementById('lfFuentes').value = lvl.fuentes || '';
+    setLevelFormCoverPreview(lvl.cover_image || '', lvl.icon || '');
+    delBtn.classList.remove('hidden');
+  } else {
+    document.getElementById('levelFormHeading').textContent = 'Agregar Nivel del GDD';
+    document.getElementById('lfEditId').value = '';
+    document.getElementById('lfNombre').value = '';
+    document.getElementById('lfId').value = '';
+    document.getElementById('lfId').disabled = false;
+    document.getElementById('lfIcon').value = '';
+    document.getElementById('lfEstado').value = 'Pendiente de relevamiento';
+    document.getElementById('lfSubtitulo').value = '';
+    document.getElementById('lfFuentes').value = 'Citado en el GDD provisorio de BBH.';
+    setLevelFormCoverPreview('', '');
+    delBtn.classList.add('hidden');
+  }
+  document.getElementById('levelFormBackdrop').classList.add('open');
+}
+
+function closeLevelForm(e) {
+  if (!e || e.target.id === 'levelFormBackdrop') {
+    document.getElementById('levelFormBackdrop').classList.remove('open');
+  }
+}
+
+async function saveLevelForm() {
+  const editId = document.getElementById('lfEditId').value;
+  const nombre = document.getElementById('lfNombre').value.trim();
+  const id = document.getElementById('lfId').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const icon = document.getElementById('lfIcon').value.trim();
+  const estado = document.getElementById('lfEstado').value;
+  const subtitulo = document.getElementById('lfSubtitulo').value.trim();
+  const fuentes = document.getElementById('lfFuentes').value.trim();
+
+  if (!nombre || !id) {
+    alert('Completá el nombre y la sigla del nivel (ej. BKF).');
+    return;
+  }
+
+  if (editId) {
+    const lvl = APP_DATA.levels.find(l => l.id === editId);
+    if (lvl) {
+      lvl.nombre = nombre;
+      lvl.icon = icon;
+      lvl.estado = estado;
+      lvl.subtitulo = subtitulo;
+      lvl.fuentes = fuentes;
+      lvl.cover_image = pendingLevelCoverData;
+    }
+    await persistChanges(`Nivel "${nombre}" actualizado`);
+  } else {
+    if (APP_DATA.levels.some(l => l.id === id)) {
+      alert(`Ya existe un nivel con la sigla "${id}".`);
+      return;
+    }
+    APP_DATA.levels.push({
+      id, nombre, subtitulo, estado, icon,
+      cover_image: pendingLevelCoverData,
+      accent: '#38bdf8',
+      fuentes,
+      alcance: 'Agregado manualmente desde el visor.',
+      zonas: {},
+      sheets_meta: [],
+      sheets_images: {},
+      kits: [],
+      props: []
+    });
+    await persistChanges(`Nivel "${nombre}" agregado`);
+  }
+  closeLevelForm();
+  renderHome();
+}
+
+async function deleteLevel() {
+  const editId = document.getElementById('lfEditId').value;
+  const lvl = APP_DATA.levels.find(l => l.id === editId);
+  if (!lvl) return;
+  const warn = lvl.props.length ? ` Tiene ${lvl.props.length} props que también se borrarán.` : '';
+  if (!confirm(`¿Seguro que querés eliminar el nivel "${lvl.nombre}"?${warn}`)) return;
+  APP_DATA.levels = APP_DATA.levels.filter(l => l.id !== editId);
+  closeLevelForm();
+  await persistChanges(`Nivel "${lvl.nombre}" eliminado`);
+  renderHome();
+}
+
+/* ===== NEW PROP CRUD ===== */
+function openNewPropModal() {
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+  const dl = document.getElementById('zonasDatalist');
+  const zNames = [...new Set([...Object.keys(lvl.zonas || {}), ...lvl.props.map(p => p.zona).filter(Boolean)])];
+  dl.innerHTML = zNames.map(z => `<option value="${escapeHtml(z)}">`).join('');
+  document.getElementById('npNombre').value = '';
+  document.getElementById('npZona').value = zNames[0] || 'Zona 1: General';
+  document.getElementById('npTags').value = 'Secundario';
+  document.getElementById('npFuncion').value = '';
+  document.getElementById('npModularidad').value = '';
+  document.getElementById('newPropBackdrop').classList.add('open');
+}
+
+function closeNewPropModal(e) {
+  if (!e || e.target.id === 'newPropBackdrop') {
+    document.getElementById('newPropBackdrop').classList.remove('open');
+  }
+}
+
+async function createNewProp() {
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+  const nombre = document.getElementById('npNombre').value.trim();
+  if (!nombre) { alert('Ingresá un nombre para el prop.'); return; }
+  const zona = document.getElementById('npZona').value.trim() || 'Zona 1: General';
+  const tags = document.getElementById('npTags').value.split(',').map(s => s.trim()).filter(Boolean);
+  const funcion = document.getElementById('npFuncion').value.trim();
+  const modularidad = document.getElementById('npModularidad').value.trim();
+
+  const nextNum = lvl.props.length + 1;
+  const code = `BBH-${lvl.id}-P${String(nextNum).padStart(2, '0')}`;
+  lvl.props.push({
+    codigo: code,
+    zona_id: 'CUSTOM',
+    zona,
+    nombre,
+    tags,
+    funcion,
+    modularidad,
+    kit: '',
+    sheet_refs: [],
+    sheets: [],
+    estado_3d: 'Pendiente',
+    comentario_alan: '',
+    comentario_camilo: '',
+    imagenes: []
+  });
+  if (lvl.estado === 'Pendiente de relevamiento') lvl.estado = 'En relevamiento';
+  closeNewPropModal();
+  await persistChanges(`Prop "${nombre}" creado`);
+  renderLevel();
+  openModalByCode(code);
+}
+
+
+
+/* ===== PORTADA DE NIVEL (HOME) ===== */
+let pendingLevelCoverData = '';
+
+function setLevelFormCoverPreview(src, fallbackIcon) {
+  pendingLevelCoverData = src || '';
+  const box = document.getElementById('lfCoverPreview');
+  const clearBtn = document.getElementById('btnClearLevelCover');
+  const hint = document.getElementById('lfCoverHint');
+  if (pendingLevelCoverData) {
+    box.innerHTML = `<img src="${pendingLevelCoverData}" alt="">`;
+    clearBtn.classList.remove('hidden');
+    hint.textContent = 'Portada personalizada activa para este nivel.';
+  } else {
+    box.innerHTML = fallbackIcon ? `<span>${escapeHtml(fallbackIcon)}</span>` : `<span style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">Sin ícono</span>`;
+    clearBtn.classList.add('hidden');
+    hint.textContent = 'Usa mosaico de props o el ícono del nivel. Subí una imagen para fijar portada.';
+  }
+}
+
+function triggerLevelCoverUpload() {
+  const inp = document.getElementById('hiddenLevelCoverInput');
+  inp.value = '';
+  inp.click();
+}
+
+async function handleLevelCoverFile(e) {
+  const f = e.target.files?.[0];
+  if (!f || !f.type.startsWith('image/')) return;
+  try {
+    const src = await compressImageFile(f, 960);
+    const curIcon = document.getElementById('lfIcon').value.trim();
+    setLevelFormCoverPreview(src, curIcon);
+    showToast('Portada cargada (guardá el nivel para aplicar)');
+  } catch (err) {
+    showToast('No se pudo cargar la portada');
+  }
+}
+
+function clearLevelCover() {
+  const curIcon = document.getElementById('lfIcon').value.trim();
+  setLevelFormCoverPreview('', curIcon);
+}
+
+/* ===== CONCEPT GENERAL DEL NIVEL (VISTA AÉREA, LAYOUT, ATMÓSFERA) ===== */
+function renderConcepts(lvl) {
+  const el = document.getElementById('conceptsView');
+  const concepts = lvl.concepts || [];
+  const totalConcepts = concepts.length;
+
+  el.innerHTML = `
+    <div class="concepts-toolbar">
+      <div>
+        <h2 style="font-size:1.05rem; font-weight:800;">Concept General y Referencias de Escenario · ${escapeHtml(lvl.nombre)}</h2>
+        <p style="font-size:0.8rem; color:var(--text-muted);">Vistas aéreas generales, layouts, plantas, iluminación o referentes que explican el espacio completo más allá de un prop individual.</p>
+      </div>
+      <button class="btn primary" onclick="openConceptModal()">+ Agregar Concept General</button>
+    </div>
+    ${totalConcepts ? `
+      <div class="concepts-grid">
+        ${concepts.map(c => `
+          <div class="concept-card">
+            <div class="concept-img-wrap" onclick="openConceptLightbox('${escapeHtml(c.id)}')">
+              <img src="${c.src}" alt="${escapeHtml(c.titulo)}" loading="lazy">
+            </div>
+            <div class="concept-body">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="tag tag-sec">${escapeHtml(c.tipo || 'Concept Art')}</span>
+              </div>
+              <div class="concept-title">${escapeHtml(c.titulo || 'Sin título')}</div>
+              ${c.notas ? `<div class="concept-notes">${escapeHtml(c.notas)}</div>` : ''}
+              <div class="concept-actions">
+                <div style="display:flex; gap:6px;">
+                  <button class="btn sm" onclick="openConceptModal('${escapeHtml(c.id)}')">✎ Editar</button>
+                  <button class="btn sm" onclick="useConceptAsLevelCover('${escapeHtml(c.id)}')" title="Usar esta imagen como portada del nivel en el Home">★ Portada</button>
+                </div>
+                <button class="btn danger sm" onclick="deleteConceptItem('${escapeHtml(c.id)}')">Quitar</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : `
+      <div class="empty-level-box">
+        <div style="font-size:2.4rem;">🗺️</div>
+        <h3>Todavía no cargaste imágenes de Concept General para ${escapeHtml(lvl.nombre)}</h3>
+        <p style="color:var(--text-muted); max-width:460px; font-size:0.85rem;">Subí vistas aéreas generales, mapas de zonas, estudios de luz o moodboards del nivel para tener el contexto espacial siempre a mano.</p>
+        <button class="btn primary" onclick="openConceptModal()">+ Agregar primer Concept General</button>
+      </div>
+    `}
+  `;
+}
+
+function openConceptModal(conceptId = null) {
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+  const existing = conceptId ? (lvl.concepts || []).find(c => c.id === conceptId) : null;
+  document.getElementById('conceptModalTitle').textContent = existing ? 'Editar Concept General' : `Nuevo Concept General · ${lvl.nombre}`;
+  document.getElementById('cmEditId').value = existing ? existing.id : '';
+  document.getElementById('cmTitulo').value = existing ? existing.titulo : '';
+  document.getElementById('cmTipo').value = existing ? (existing.tipo || 'Vista Aérea / Layout') : 'Vista Aérea / Layout';
+  document.getElementById('cmNotas').value = existing ? (existing.notas || '') : '';
+  document.getElementById('cmImgData').value = existing ? existing.src : '';
+  const prevBox = document.getElementById('cmImgPreviewBox');
+  const prevImg = document.getElementById('cmImgPreview');
+  const st = document.getElementById('cmImgStatus');
+  if (existing && existing.src) {
+    prevImg.src = existing.src;
+    prevBox.classList.remove('hidden');
+    st.textContent = 'Imagen cargada';
+  } else {
+    prevImg.src = '';
+    prevBox.classList.add('hidden');
+    st.textContent = 'Seleccioná un archivo PNG/JPG/WebP';
+  }
+  document.getElementById('conceptModalBackdrop').classList.add('open');
+}
+
+function closeConceptModal(e) {
+  if (!e || e.target.id === 'conceptModalBackdrop') {
+    document.getElementById('conceptModalBackdrop').classList.remove('open');
+  }
+}
+
+async function handleConceptImageFile(e) {
+  const f = e.target.files?.[0];
+  if (!f || !f.type.startsWith('image/')) return;
+  try {
+    const src = await compressImageFile(f, 1280);
+    document.getElementById('cmImgData').value = src;
+    document.getElementById('cmImgPreview').src = src;
+    document.getElementById('cmImgPreviewBox').classList.remove('hidden');
+    document.getElementById('cmImgStatus').textContent = f.name || 'Imagen lista';
+    if (!document.getElementById('cmTitulo').value.trim()) {
+      document.getElementById('cmTitulo').value = (f.name || 'Concept General').replace(/\.[^.]+$/, '');
+    }
+  } catch (err) {
+    showToast('Error al procesar la imagen');
+  }
+}
+
+async function saveConceptItem() {
+  const lvl = getActiveLevel();
+  if (!lvl) return;
+  if (!lvl.concepts) lvl.concepts = [];
+  const editId = document.getElementById('cmEditId').value;
+  const src = document.getElementById('cmImgData').value;
+  const titulo = document.getElementById('cmTitulo').value.trim() || 'Concept General';
+  const tipo = document.getElementById('cmTipo').value;
+  const notas = document.getElementById('cmNotas').value.trim();
+
+  if (!src) {
+    alert('Seleccioná una imagen antes de guardar.');
+    return;
+  }
+
+  if (editId) {
+    const item = lvl.concepts.find(c => c.id === editId);
+    if (item) {
+      item.src = src;
+      item.titulo = titulo;
+      item.tipo = tipo;
+      item.notas = notas;
+    }
+    await persistChanges('Concept General actualizado');
+  } else {
+    lvl.concepts.push({
+      id: 'CON-' + Date.now(),
+      titulo,
+      tipo,
+      notas,
+      src
+    });
+    await persistChanges('Concept General agregado al nivel');
+  }
+  closeConceptModal();
+  renderConcepts(lvl);
+}
+
+async function deleteConceptItem(conceptId) {
+  const lvl = getActiveLevel();
+  if (!lvl || !lvl.concepts) return;
+  if (!confirm('¿Quitar esta imagen de Concept General?')) return;
+  lvl.concepts = lvl.concepts.filter(c => c.id !== conceptId);
+  await persistChanges('Concept General quitado');
+  renderConcepts(lvl);
+}
+
+async function useConceptAsLevelCover(conceptId) {
+  const lvl = getActiveLevel();
+  if (!lvl || !lvl.concepts) return;
+  const item = lvl.concepts.find(c => c.id === conceptId);
+  if (!item) return;
+  lvl.cover_image = item.src;
+  await persistChanges(`"${item.titulo}" definida como portada del nivel`);
+}
+
+function openConceptLightbox(conceptId) {
+  const lvl = getActiveLevel();
+  const item = (lvl?.concepts || []).find(c => c.id === conceptId);
+  if (!item) return;
+  document.getElementById('lightboxTitle').textContent = `${lvl.nombre} · ${item.titulo}`;
+  document.getElementById('lightboxImg').src = item.src;
+  document.getElementById('sheetLightbox').classList.add('open');
+}
+
+/* ===== EXPORT CSV / JSON ===== */
+function exportCSV() {
+  const levelsToExport = activeLevelId ? [getActiveLevel()] : APP_DATA.levels;
+  const headers = ['Codigo', 'Nivel', 'Zona', 'Prop', 'Etiquetas', 'Prop Sheet Ref', 'Funcion y Camara 45', 'Modularidad y Variantes', 'Kit Modular', 'Imagenes', 'Estado 3D', 'Comentarios Alan', 'Comentarios Camilo'];
+  const rows = [];
+  levelsToExport.forEach(lvl => {
+    lvl.props.forEach(p => {
+      rows.push([
+        p.codigo, lvl.nombre, p.zona, p.nombre, (p.tags || []).join(' | '),
+        getPropSheetRefs(p).join(' + '), p.funcion, p.modularidad, p.kit,
+        (p.imagenes || []).length, p.estado_3d || 'Pendiente',
+        p.comentario_alan || '', p.comentario_camilo || ''
+      ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+    });
+  });
+  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  const fname = activeLevelId ? `BBH_${activeLevelId}_Props_3D.csv` : 'BBH_Todos_Niveles_Props_3D.csv';
+  downloadFile(csv, fname, 'text/csv;charset=utf-8;');
+}
+
+function exportJSON() {
+  const clean = {
+    version: APP_DATA.version,
+    updatedAt: APP_DATA.updatedAt,
+    levels: APP_DATA.levels.map(lvl => ({
+      ...lvl,
+      sheets_images: Object.keys(lvl.sheets_images || {}),
+      props: lvl.props.map(({imagenes, ...rest}) => ({
+        ...rest,
+        imagenes_count: (imagenes || []).length
+      }))
+    }))
+  };
+  downloadFile(JSON.stringify(clean, null, 2), 'BBH_Props_Database.json', 'application/json');
+}
+
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ===== KEYBOARD SHORTCUTS ===== */
+document.addEventListener('keydown', e => {
+  if (document.getElementById('sheetLightbox').classList.contains('open')) {
+    if (e.key === 'Escape') closeLightbox();
+    return;
+  }
+  if (document.getElementById('levelFormBackdrop').classList.contains('open')) {
+    if (e.key === 'Escape') closeLevelForm();
+    return;
+  }
+  if (document.getElementById('newPropBackdrop').classList.contains('open')) {
+    if (e.key === 'Escape') closeNewPropModal();
+    return;
+  }
+  if (!document.getElementById('modalBackdrop').classList.contains('open')) return;
+  const tag = document.activeElement?.tagName;
+  if (e.key === 'Escape') closeModal();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'ArrowRight') navModal(1);
+  if (e.key === 'ArrowLeft') navModal(-1);
+});
+
+bootstrap();
+</script>
+
+</body>
+</html>
