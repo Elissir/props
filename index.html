@@ -1342,6 +1342,7 @@
   <div class="header-actions">
     <span class="dirty-pill hidden" id="dirtyBadge"></span>
     <a class="btn" href="../" title="Volver al portal">Portal</a>
+    <button class="btn hidden" id="btnAgente" title="Texto para pegarle a un agente de IA">🤖 Agente</button>
     <button class="btn" id="btnBackHome" onclick="goHome()">← Niveles</button>
     <button class="btn" onclick="exportCSV()">CSV (Notion)</button>
     <button class="btn" onclick="exportJSON()">JSON</button>
@@ -1810,6 +1811,11 @@ async function bootstrap() {
     return;
   }
   mostrarCarga('');
+  if (Remoto.email) {
+    const btn = document.getElementById('btnAgente');
+    btn.classList.remove('hidden');
+    btn.onclick = async () => (await import('/agentes.js')).abrirAgente(Remoto.email, 'la base de props 3D');
+  }
   aplicarRuta(); // la dirección puede venir con un nivel o un prop (link compartido, recarga)
 }
 

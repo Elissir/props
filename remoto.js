@@ -492,7 +492,7 @@ const Remoto = (() => {
     async cargar(alAvanzar) {
       if (!LOCAL) {
         const sesion = await import('/sesion.js');
-        await sesion.exigirSesion();
+        api_publica.email = (await sesion.exigirSesion()).email;
         sb = sesion.supabase;
       }
       const niveles = aNiveles(await backend.leerTodo());
